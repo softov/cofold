@@ -1,0 +1,50 @@
+{
+  "name": "@facio/sdk",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "The contracts the facio packages share: JSON Schema, its validation result, the Standard Schema interface. Types only.",
+  "license": "MIT",
+  "author": "Luiz Fernando Softov <lfs@softov.dev>",
+  "funding": "https://github.com/sponsors/softov",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/softov/facio.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/softov/facio#readme",
+  "bugs": {
+    "url": "https://github.com/softov/facio/issues"
+  },
+  "keywords": [
+    "json-schema",
+    "standard-schema",
+    "types",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf dist"
+  }
+}

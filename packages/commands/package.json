@@ -52,5 +52,11 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@facio/sdk": "workspace:^"
+  },
+  "devDependencies": {
+    "zod": "4.3.6"
   }
 }
