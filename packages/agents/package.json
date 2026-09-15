@@ -10,7 +10,8 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./testing": { "types": "./dist/testing.d.ts", "default": "./dist/testing.js" }
+    "./testing": { "types": "./dist/testing.d.ts", "default": "./dist/testing.js" },
+    "./testing/store-conformance": { "types": "./dist/testing/store-conformance.d.ts", "default": "./dist/testing/store-conformance.js" }
   },
   "files": ["dist", "src", "!src/**/*.test.ts", "!src/**/*.test-d.ts", "README.md"],
   "scripts": {
