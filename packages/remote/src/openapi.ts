@@ -151,7 +151,7 @@ export function manifestFromOpenApi(document: OpenApiDocument, options: OpenApiO
       if (bodySchema && bodySchema.type !== "object" && !bodySchema.properties) throw new Error("Request body must have object properties");
       const bodyProperties = Object.entries(bodySchema?.properties ?? {});
       const bodyRequired = new Set(Array.isArray(bodySchema?.required) ? bodySchema.required : []);
-      // Compatibility with the supplied Controllr schema's field-level required flags.
+      // A property may say `required: true` itself, which some documents use instead of the object's `required` list.
       for (const [name, property] of bodyProperties) if ((property as unknown as Record<string, unknown>)["required"] === true) bodyRequired.add(name);
       const names = [...query.map((one) => one.name), ...bodyProperties.map(([name]) => name), ...parameters.filter((one) => one.in === "path").map((one) => one.name)];
       if (new Set(names).size !== names.length) throw new Error("Input names overlap between request locations");
