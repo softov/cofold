@@ -39,9 +39,9 @@ it("preserves input defaults and structured values across CLI and object surface
 
 it("keeps Portuguese tags out of command words without changing the HTTP request", () => {
   const cases = [
-    ['/invoice_ctl/observation/create', 'invoiceCtlObservationCreate', 'Cobranças Observação', ['invoice-ctl', 'observation', 'create']],
-    ['/invoice_ctl/bank/list_combo', 'invoiceCtlBankListCombo', 'Formas de Pagamento', ['invoice-ctl', 'bank', 'list-combo']],
-    ['/invoice_ctl/invoice/list_info', 'invoiceCtlInvoiceListInfo', 'Cobranças', ['invoice-ctl', 'invoice', 'list-info']],
+    ['/shop_api/order_note/create', 'shopApiOrderNoteCreate', 'Observações do Pedido', ['shop-api', 'order-note', 'create']],
+    ['/shop_api/payment/list_combo', 'shopApiPaymentListCombo', 'Pagamentos', ['shop-api', 'payment', 'list-combo']],
+    ['/shop_api/order/list_info', 'shopApiOrderListInfo', 'Pedidos', ['shop-api', 'order', 'list-info']],
   ] as const;
   for (const [path, operationId, tag, pattern] of cases) {
     const manifest = manifestFromOpenApi({ paths: { [path]: { post: { operationId, tags: [tag] } } } });
