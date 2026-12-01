@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
-import { canonicalFromCli, canonicalFromObject } from "@cofold/commands";
+import type { OpenApiOperation, OpenApiOperationHint } from "./types/openapi.js";
+import { describe, expect, it } from "vitest";
+import { canonicalFromCli, canonicalFromObject, hasFileInput } from "@cofold/commands";
 import { commandsFrom } from "./manifest.js";
 import { manifestFromOpenApi } from "./openapi.js";
 
@@ -15,13 +16,73 @@ it("maps form bodies, required fields, query inputs, and stable path names", () 
 });
 it("reports unsupported operations instead of silently dropping their bodies", () => {
   const issues: unknown[] = [];
-  const manifest = manifestFromOpenApi({ paths: { '/upload': { post: { requestBody: { content: { 'multipart/form-data': {} } } } } } },
+  const manifest = manifestFromOpenApi({ paths: { '/upload': { post: { requestBody: { content: { 'text/plain': {} } } } } } },
     { onUnsupported: (issue) => issues.push(issue) });
   expect(manifest.commands).toHaveLength(0);
   expect(issues).toHaveLength(1);
-  expect(() => manifestFromOpenApi({ paths: { '/upload': { post: { requestBody: { content: { 'multipart/form-data': {} } } } } } })).toThrow('multipart');
+  expect(() => manifestFromOpenApi({ paths: { '/upload': { post: { requestBody: { content: { 'text/plain': {} } } } } } })).toThrow('text/plain');
 });
 
+describe("a multipart body", () => {
+  type Content = NonNullable<NonNullable<OpenApiOperation["requestBody"]>["content"]>;
+  const upload = (content: Content, hint?: OpenApiOperationHint) =>
+    manifestFromOpenApi({ paths: { '/logo/upload': { post: { requestBody: { content }, ...(hint ? { 'x-cli': hint } : {}) } } } });
+  const logo = { schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' }, title: { type: 'string' } }, required: ['file'] } };
+  const form = { schema: { type: 'object', properties: { title: { type: 'string' } } } };
+
+  it("imports a file property as a path option, and lists it in the binding's files", () => {
+    const command = upload({ 'multipart/form-data': logo }).commands[0]!;
+    expect(command.http.contentType).toBe('multipart/form-data');
+    expect(command.http.files).toEqual({ file: 'application/octet-stream' });
+    expect(command.options?.[0]).toMatchObject({ name: '--file', value: 'PATH', required: true, schema: { type: 'string', format: 'file' } });
+    expect(command.options?.[1]?.schema).toEqual({ type: 'string' });
+    expect(hasFileInput(commandsFrom({ cofold: 1, program: { name: 't', version: '0' }, commands: [command] })[0]!)).toBe(true);
+  });
+
+  it("wins over a URL-encoded form that the same operation declares", () => {
+    const command = upload({ 'application/x-www-form-urlencoded': form, 'multipart/form-data': logo }).commands[0]!;
+    expect(command.http.contentType).toBe('multipart/form-data');
+  });
+
+  it("gives way to a hint that chooses the form", () => {
+    const command = upload({ 'application/x-www-form-urlencoded': form, 'multipart/form-data': logo },
+      { contentType: 'application/x-www-form-urlencoded' }).commands[0]!;
+    expect(command.http.contentType).toBe('application/x-www-form-urlencoded');
+    expect(command.http.files).toBeUndefined();
+    expect(command.options?.map((option) => option.name)).toEqual(['--title']);
+  });
+
+  it("reports a hint that chooses a type the operation does not declare", () => {
+    const issues: { reason: string }[] = [];
+    manifestFromOpenApi({ paths: { '/logo/upload': { post: { requestBody: { content: { 'multipart/form-data': logo } } } } } },
+      { hints: { 'post.logo.upload': { contentType: 'application/json' } }, onUnsupported: (issue) => issues.push(issue) });
+    expect(issues.map((issue) => issue.reason)).toEqual(['The hint chooses application/json, which the operation does not declare']);
+  });
+
+  it("still refuses a binary value outside a multipart body", () => {
+    const binary = { schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } };
+    expect(() => upload({ 'application/json': binary })).toThrow('Binary input requires a file upload transport');
+    const nested = { schema: { type: 'object', properties: { meta: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } } } };
+    expect(() => upload({ 'multipart/form-data': nested })).toThrow('Binary input requires a file upload transport');
+  });
+
+  it("takes a part type from the encoding, then contentMediaType, then the default", () => {
+    const command = upload({ 'multipart/form-data': {
+      schema: { type: 'object', properties: {
+        encoded: { type: 'string', format: 'binary', contentMediaType: 'image/gif' },
+        wildcard: { type: 'string', contentMediaType: 'image/png' },
+        described: { type: 'string', contentMediaType: 'application/pdf' },
+        plain: { type: 'string', format: 'binary' },
+        many: { type: 'array', items: { type: 'string', contentMediaType: 'text/csv' } },
+      } },
+      encoding: { encoded: { contentType: 'image/jpeg, image/gif' }, wildcard: { contentType: 'image/*' } },
+    } }).commands[0]!;
+    expect(command.http.files).toEqual({
+      encoded: 'image/jpeg', wildcard: 'image/png', described: 'application/pdf', plain: 'application/octet-stream', many: 'text/csv',
+    });
+    expect(command.options?.find((option) => option.name === '--many')?.schema).toEqual({ type: 'array', items: { type: 'string', format: 'file' } });
+  });
+});
 
 it("preserves input defaults and structured values across CLI and object surfaces", async () => {
   const manifest = manifestFromOpenApi({ paths: { '/settings': { post: { requestBody: { content: {
