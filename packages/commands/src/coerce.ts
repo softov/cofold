@@ -176,6 +176,17 @@ export const boolean: Coercer<boolean> = { schema: { type: "boolean" } };
  */
 export const timestamp: Coercer<string> = { schema: { type: "string", format: "date-time" } };
 
+/**
+ * A path to a file, kept as the string it was given.
+ *
+ * The value is only the path: the transport that sends the file checks it and
+ * reads it, so this module stays free of the file system.
+ */
+export const file: Coercer<string> = {
+  schema: { type: "string", format: "file" },
+  expects: "a path to a file",
+};
+
 /** Arbitrary JSON in one word. The text is a string; what it becomes is not. */
 export const json: Coercer<unknown> = {
   schema: { type: "string" },
