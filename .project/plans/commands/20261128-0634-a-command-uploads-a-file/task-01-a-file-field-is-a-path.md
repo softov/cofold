@@ -1,6 +1,6 @@
 ---
 title: A file field is a path
-status: todo
+status: implemented
 depends: []
 layer: "commands"
 refs:
@@ -35,6 +35,9 @@ refs:
 - `coerce.test.ts`: `coerceValue(file, "./a.png", "--file")` returns `"./a.png"`; the schema is `{ type: "string", format: "file" }`.
 - `input.test.ts`: `hasFileInput` is true for an option with `coerce.file`, and for a repeated one.
 - `input.test.ts`: `hasFileInput` is false for a command with text options only.
-- `pnpm --filter @cofold/commands test` passes.
+- `npx vitest run packages/commands` passes. The package has no `test` script, so `pnpm --filter @cofold/commands test` runs nothing.
 
 ## Resume
+
+- Built on 2026-11-29. `pnpm check` is clean: 95 test files and 1215 tests.
+- `hasFileInput` reads `schema.format` and `schema.items.format` of each field from `fieldsOf`.

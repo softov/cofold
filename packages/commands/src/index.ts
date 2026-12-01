@@ -43,7 +43,7 @@ export {
   UnavailableError,
   exitCodeFor,
 } from "./errors.js";
-export { argumentFields, canonicalFromCli, canonicalFromObject, fieldsOf } from "./input.js";
+export { argumentFields, canonicalFromCli, canonicalFromObject, fieldsOf, hasFileInput } from "./input.js";
 export { commandFor, EFFECTS } from "./command.js";
 export { createRegistry, Registry, sectionsOf, validateCommand } from "./registry.js";
 export { isStandardSchema, validate } from "./schema.js";

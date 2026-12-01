@@ -68,6 +68,12 @@ export function fieldsOf(command: Command): FieldDescriptor[] {
   return fields;
 }
 
+/** True when a field of the command, or the items of one, is a path to a file. */
+export function hasFileInput(command: Command): boolean {
+  return fieldsOf(command).some(({ coerce: { schema } }) =>
+    schema.format === "file" || schema.items?.format === "file");
+}
+
 /** A flag's "type" for schema purposes; never used to parse a word. */
 const BOOLEAN_PRESENT: Coercer<boolean> = {
   schema: { type: "boolean" },

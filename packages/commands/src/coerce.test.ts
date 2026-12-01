@@ -65,6 +65,11 @@ describe("one word, as the value the schema describes", () => {
     expect(coerceValue(coerce.timestamp, "2026-09-06T00:00:00Z", "--at")).toBe("2026-09-06T00:00:00Z");
     expect(() => coerceValue(coerce.timestamp, "yesterday", "--at")).toThrow("an ISO-8601 timestamp");
   });
+
+  it("keeps a file as its path, and marks it with the file format", () => {
+    expect(coerceValue(coerce.file, "./a.png", "--file")).toBe("./a.png");
+    expect(coerce.file.schema).toEqual({ type: "string", format: "file" });
+  });
 });
 
 describe("check", () => {

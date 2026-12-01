@@ -1,7 +1,7 @@
 ---
 title: A command uploads a file
 domain: commands
-status: planned
+status: active
 priority: medium
 created: 2026-11-28
 revalidated: 2026-11-28
@@ -93,7 +93,7 @@ OpenAPI document -> manifestFromOpenApi -> ManifestOption { schema.format: "file
 
 | Task | Status | Depends on |
 | --- | --- | --- |
-| [01 - a file field is a path](task-01-a-file-field-is-a-path.md) | todo | - |
+| [01 - a file field is a path](task-01-a-file-field-is-a-path.md) | implemented | - |
 | [02 - the transport sends a multipart body](task-02-the-transport-sends-multipart.md) | todo | 01 |
 | [03 - the reader imports a multipart body](task-03-the-reader-imports-multipart.md) | todo | 02 |
 | [04 - a file needs an opt-in on MCP](task-04-a-file-needs-an-opt-in.md) | todo | 01 |
@@ -108,8 +108,8 @@ OpenAPI document -> manifestFromOpenApi -> ManifestOption { schema.format: "file
 
 ## Resume state
 
-- **Done so far:** nothing.
-- **Next action:** [task-01-a-file-field-is-a-path.md](task-01-a-file-field-is-a-path.md).
+- **Done so far:** task 01 is implemented and waits for review.
+- **Next action:** [task-02-the-transport-sends-multipart.md](task-02-the-transport-sends-multipart.md), or [task-04-a-file-needs-an-opt-in.md](task-04-a-file-needs-an-opt-in.md), which depends only on task 01.
 - **Open questions:** none.
 - **Watch out for:** `fetch` writes the multipart `content-type` with its boundary, so the transport must not set that header.
 

@@ -1,6 +1,6 @@
 import type { Command } from "./types/command.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { canonicalFromCli, canonicalFromObject } from "./input.js";
+import { canonicalFromCli, canonicalFromObject, hasFileInput } from "./input.js";
 import { optionTable, tokenize } from "./argv.js";
 import * as coerce from "./coerce.js";
 
@@ -139,5 +139,24 @@ describe("the canonical input", () => {
     const typed = (argv: string[]) => tokenize(optionTable(toggle.options ?? [], false), argv, { permissive: false });
     expect(await canonicalFromCli(toggle, { slots: {}, ...typed(["--update-check"]) })).toEqual({ updateCheck: true });
     expect(await canonicalFromCli(toggle, { slots: {}, ...typed(["--no-update-check"]) })).toEqual({ updateCheck: false });
+  });
+});
+
+describe("a file field", () => {
+  const upload = (repeatable: boolean): Command => ({
+    id: "logo.upload",
+    pattern: ["logo", "upload"],
+    summary: "",
+    options: [{ name: "--file", value: "PATH", description: "", coerce: coerce.file, repeatable }],
+    run: () => {},
+  });
+
+  it("is found on an option, given once or repeated", () => {
+    expect(hasFileInput(upload(false))).toBe(true);
+    expect(hasFileInput(upload(true))).toBe(true);
+  });
+
+  it("is not found on a command with text options only", () => {
+    expect(hasFileInput(command)).toBe(false);
   });
 });
