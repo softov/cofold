@@ -6,6 +6,7 @@ import {
   type RequestContext,
   compact,
   fieldsOf,
+  hasFileInput,
   surfaceEnabled,
   type Command,
   type Effect,
@@ -97,7 +98,7 @@ export function tools(registry: Runner, options: ToolOptions = {}): ToolDefiniti
     }
   }
   return exposed
-    .filter((command) => options.filter?.(command) ?? true)
+    .filter((command) => (options.allowFiles === true || !hasFileInput(command)) && (options.filter?.(command) ?? true))
     .map((command) => ({
       name: toolNameOf(command),
       description: descriptionFor(command),

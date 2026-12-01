@@ -18,6 +18,11 @@ export interface StdioOptions {
   context?(): Readonly<RequestContext> | Promise<Readonly<RequestContext>>;
   /** Narrows what is served, on top of `surfaces.mcp`. Never widens it. */
   filter?(command: Command): boolean;
+  /**
+   * Lists the commands that take a path to a file, which are left out without it.
+   * An agent can then upload any file that the user who runs the server can read.
+   */
+  allowFiles?: boolean;
   /** Which failures come back as a readable tool error rather than a generic one. */
   recoverable?(error: unknown): boolean;
   /** Stderr, a log, anything that is not stdout. Cofold never writes diagnostics itself. */

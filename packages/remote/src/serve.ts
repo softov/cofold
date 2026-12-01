@@ -22,6 +22,7 @@ import {
   CofoldError,
   canonicalFromObject,
   fieldsOf,
+  hasFileInput,
   surfaceEnabled,
   type Command,
   type Runner,
@@ -145,7 +146,8 @@ export function serve(
 function routesOf(registry: Runner): Route[] {
   return registry.commands.flatMap((command) => {
     const binding = command.meta?.http;
-    if (binding === undefined || !surfaceEnabled(command, "remote")) return [];
+    // A file field would make the server read a path that the client chose.
+    if (binding === undefined || !surfaceEnabled(command, "remote") || hasFileInput(command)) return [];
     checkPath(command, binding);
     return [{ command, binding, segments: binding.path.split("/").filter(Boolean) }];
   });

@@ -115,3 +115,34 @@ describe("hints from the effect", () => {
     expect(annotated()).not.toHaveProperty("annotations");
   });
 });
+
+/** One command that takes a path to a file, and one that takes text. */
+function uploads() {
+  const registry = createRegistry();
+  registry.register(
+    registry.command({
+      id: "logo.upload", pattern: ["logo", "upload"], summary: "Upload a logo", surfaces: { mcp: true },
+      options: [{ name: "--file", value: "PATH", description: "The logo", coerce: coerce.file, required: true }],
+      run: (context) => output({ path: context.value("file") }),
+    }),
+    registry.command({
+      id: "logo.name", pattern: ["logo", "name"], summary: "Name the logo", surfaces: { mcp: true },
+      options: [{ name: "--title", value: "TITLE", description: "The name" }],
+      run: () => output({ named: true }),
+    }),
+  );
+  return registry;
+}
+
+describe("a command that takes a file", () => {
+  it("is not a tool unless the program allows files", () => {
+    expect(tools(uploads()).map((tool) => tool.name)).toEqual(["logo_name"]);
+    expect(tools(uploads(), { allowFiles: true }).map((tool) => tool.name)).toEqual(["logo_upload", "logo_name"]);
+  });
+
+  it("cannot be called by its name without the opt-in", async () => {
+    await expect(callTool(uploads(), "logo_upload", { file: "./a.png" })).rejects.toThrow("logo_upload");
+    const result = await callTool(uploads(), "logo_upload", { file: "./a.png" }, { allowFiles: true });
+    expect(JSON.parse(result.content[0]!.text)).toEqual({ path: "./a.png" });
+  });
+});

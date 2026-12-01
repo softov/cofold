@@ -1,4 +1,5 @@
 import type { StdioOptions, StdioServer } from "./types/stdio.js";
+import type { ToolOptions } from "./types/tool.js";
 import { StringDecoder } from "node:string_decoder";
 import type { Readable, Writable } from "node:stream";
 import type { Command, RequestContext, Runner } from "@cofold/commands";
@@ -50,9 +51,14 @@ interface Incoming {
  */
 export function serveStdio(registry: Runner, options: StdioOptions): StdioServer {
   registry.verify();
+  /** What narrows the tools, the same for `tools/list` and `tools/call`. */
+  const listing: ToolOptions = {
+    ...(options.filter === undefined ? {} : { filter: options.filter }),
+    ...(options.allowFiles === undefined ? {} : { allowFiles: options.allowFiles }),
+  };
   // Names, collisions and output contracts are wrong at build time or not at
   // all: finding out on the first tool call means telling an agent instead.
-  tools(registry, options.filter === undefined ? {} : { filter: options.filter });
+  tools(registry, listing);
 
   const input = options.stdin ?? process.stdin;
   const out = options.stdout ?? process.stdout;
@@ -132,7 +138,7 @@ export function serveStdio(registry: Runner, options: StdioOptions): StdioServer
         signal: controller.signal,
         request,
         onCleanupError: diagnose,
-        ...(options.filter === undefined ? {} : { filter: options.filter }),
+        ...listing,
         ...(options.recoverable === undefined ? {} : { recoverable: options.recoverable }),
       });
       // A cancelled request is answered by not answering: the client has
@@ -173,7 +179,7 @@ export function serveStdio(registry: Runner, options: StdioOptions): StdioServer
     if (method === "tools/list") {
       // No pagination: a registry is a declared set, not a query result, and a
       // cursor nobody issued is a cursor nobody can present.
-      const listed = tools(registry, options.filter === undefined ? {} : { filter: options.filter })
+      const listed = tools(registry, listing)
         .map(({ name, description, inputSchema, annotations, outputSchema }) => ({
           name, description, inputSchema,
           ...(annotations === undefined ? {} : { annotations }),

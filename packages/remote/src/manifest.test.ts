@@ -154,3 +154,29 @@ describe("the files a binding reads", () => {
     expect((command!.meta?.["http"] as HttpBinding).files).toEqual({ file: "image/png" });
   });
 });
+
+/** A command with a file field and an HTTP binding, beside one with text only. */
+function uploads() {
+  const registry = createRegistry();
+  registry.register(
+    registry.command({
+      id: "logo.upload", pattern: ["logo", "upload"], summary: "Upload a logo",
+      options: [{ name: "--file", value: "PATH", description: "The logo", coerce: coerce.file, required: true }],
+      meta: { http: { method: "POST", path: "/logo" } },
+      run: (context) => output({ path: context.value("file") }),
+    }),
+    registry.command({
+      id: "logo.name", pattern: ["logo", "name"], summary: "Name the logo",
+      options: [{ name: "--title", value: "TITLE", description: "The name" }],
+      meta: { http: { method: "POST", path: "/logo/name" } },
+      run: () => output({ named: true }),
+    }),
+  );
+  return registry;
+}
+
+describe("manifestFrom and a file", () => {
+  it("leaves out a command that takes a file", () => {
+    expect(manifestFrom(uploads(), { name: "t", version: "0" }).commands.map((command) => command.id)).toEqual(["logo.name"]);
+  });
+});

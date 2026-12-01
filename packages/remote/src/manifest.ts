@@ -9,6 +9,7 @@ import type {
 import {
   compact,
   fieldNameOf,
+  hasFileInput,
   isFlag,
   optionsOf,
   parsePattern,
@@ -76,7 +77,8 @@ export function manifestFrom(
   const commands: ManifestCommand[] = [];
   for (const command of registry.commands) {
     const http = command.meta?.http;
-    if (http === undefined || !surfaceEnabled(command, "remote")) continue;
+    // Not published, because `serve` gives it no route.
+    if (http === undefined || !surfaceEnabled(command, "remote") || hasFileInput(command)) continue;
     commands.push({
       id: command.id,
       pattern: [...command.pattern],
