@@ -1,6 +1,6 @@
 ---
 title: A file needs an opt-in on MCP
-status: todo
+status: done
 depends: [task-01-a-file-field-is-a-path.md]
 layer: "mcp, remote"
 refs:
@@ -49,6 +49,13 @@ refs:
 - `stdio.test.ts`: `tools/list` from `serveStdio` lists the file command only with `allowFiles: true`.
 - `serve.test.ts`: a file command with an `http` surface has no route; a request to its path answers 404.
 - `manifest.test.ts`: `manifestFrom` leaves out a file command with an `http` surface.
-- `pnpm --filter @cofold/mcp test` and `pnpm --filter @cofold/remote test` pass.
+- `npx vitest run packages/mcp packages/remote` passes. The packages have no `test` script.
 
 ## Resume
+
+- Built on 2026-12-01. `pnpm check` is clean: 95 test files and 1236 tests.
+- `serveStdio` also passes `allowFiles` to `callTool`. Without it, a listed file tool could not be called.
+- `McpHttpOptions` gets `allowFiles` from `McpServerOptions`. Its doc comment says that over HTTP, a remote agent reads files on the server host.
+- The SDK server is tested in `server/server.test.ts`: the list and a call, with and without the opt-in.
+- `tools()` checks name collisions over every exposed command, file commands too.
+- By hand: a local document imports as 781 tools with `allowFiles: true` and 777 without. The four left out are the upload commands.

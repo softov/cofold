@@ -51,7 +51,8 @@ function defaultResult(data: unknown, structured: boolean): CallToolResult {
 /** SDK integration over Cofold's JSON Schema descriptors; no schema translation into Zod. */
 export function createMcpServer(registry: Runner, options: McpServerOptions): Server {
   registry.verify();
-  tools(registry); // Reject collisions and invalid contracts before accepting a connection.
+  const allowFiles = options.allowFiles === undefined ? {} : { allowFiles: options.allowFiles };
+  tools(registry, allowFiles); // Reject collisions and invalid contracts before accepting a connection.
   const info: Implementation = { name: options.name, version: options.version };
   const server = new Server(info, {
     capabilities: {
@@ -71,7 +72,7 @@ export function createMcpServer(registry: Runner, options: McpServerOptions): Se
   server.setRequestHandler(ListToolsRequestSchema, async (_request, extra) => {
     const context = await requestContext(options, extra);
     const listed = [];
-    for (const tool of tools(registry)) {
+    for (const tool of tools(registry, allowFiles)) {
       if (!await visible(tool, context)) continue;
       listed.push(ToolSchema.parse({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema,
         ...compact({ annotations: tool.annotations, outputSchema: tool.outputSchema }) }));
@@ -82,7 +83,7 @@ export function createMcpServer(registry: Runner, options: McpServerOptions): Se
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     if (request.params.task !== undefined) throw new McpError(ErrorCode.InvalidParams, "Task execution is not supported");
     const context = await requestContext(options, extra);
-    const tool = tools(registry, { signal: extra.signal, request: context, onCleanupError: (error) => diagnose(options, error) })
+    const tool = tools(registry, { ...allowFiles, signal: extra.signal, request: context, onCleanupError: (error) => diagnose(options, error) })
       .find((candidate) => candidate.name === request.params.name);
     if (tool === undefined || !await visible(tool, context)) {
       throw new McpError(ErrorCode.InvalidParams, "Unknown or unavailable tool");

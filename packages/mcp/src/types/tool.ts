@@ -16,6 +16,11 @@ export interface ToolDefinition {
 export interface ToolOptions {
   /** Exposed only when the command opted in; this widens nothing by accident. */
   filter?(command: Command): boolean;
+  /**
+   * Lists the commands that take a path to a file, which are left out without it.
+   * An agent can then upload any file that the user who runs the server can read.
+   */
+  allowFiles?: boolean;
   signal?: AbortSignal;
   request?: Readonly<RequestContext>;
   onCleanupError?: (error: unknown) => void;

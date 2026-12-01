@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { createRegistry, output, ArgumentError } from "@cofold/commands";
+import { coerce, createRegistry, output, ArgumentError } from "@cofold/commands";
 import { serveStdio } from "./stdio.js";
 
 /**
@@ -273,4 +273,39 @@ describe("conformance", () => {
       await client.close();
     }
   }, 20_000);
+});
+
+/** One command that takes a path to a file, and one that takes text. */
+function uploads() {
+  const registry = createRegistry();
+  registry.register(
+    registry.command({
+      id: "logo.upload", pattern: ["logo", "upload"], summary: "Upload a logo", surfaces: { mcp: true },
+      options: [{ name: "--file", value: "PATH", description: "The logo", coerce: coerce.file, required: true }],
+      run: (context) => output({ path: context.value("file") }),
+    }),
+    registry.command({
+      id: "logo.name", pattern: ["logo", "name"], summary: "Name the logo", surfaces: { mcp: true },
+      options: [{ name: "--title", value: "TITLE", description: "The name" }],
+      run: () => output({ named: true }),
+    }),
+  );
+  return registry;
+}
+
+describe("a command that takes a file, over stdio", () => {
+  it("is listed and called only with allowFiles", async () => {
+    for (const allowFiles of [false, true]) {
+      const { initialize, send, next, server } = harness(uploads(), { allowFiles });
+      await initialize();
+      send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+      const listed = ((await next()).result?.["tools"] as { name: string }[]).map((tool) => tool.name);
+      expect(listed).toEqual(allowFiles ? ["logo_upload", "logo_name"] : ["logo_name"]);
+      send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "logo_upload", arguments: { file: "./a.png" } } });
+      const called = await next();
+      if (allowFiles) expect(JSON.parse((called.result?.["content"] as { text: string }[])[0]!.text)).toEqual({ path: "./a.png" });
+      else expect(called.error).toBeDefined();
+      server.close();
+    }
+  });
 });

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { createRegistry, output, AuthorizationError } from "@cofold/commands";
+import { coerce, createRegistry, output, AuthorizationError } from "@cofold/commands";
 import { createMcpServer } from "./server.js";
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -142,5 +142,35 @@ describe("protocol boundaries", () => {
     const { client, server } = await connect(registry(), { toolListChanged: true });
     const received = new Promise<void>((resolve) => client.setNotificationHandler(ToolListChangedNotificationSchema, () => resolve()));
     await server.sendToolListChanged(); await received;
+  });
+});
+
+/** One command that takes a path to a file, and one that takes text. */
+function uploads() {
+  const registry = createRegistry();
+  registry.register(
+    registry.command({
+      id: "logo.upload", pattern: ["logo", "upload"], summary: "Upload a logo", surfaces: { mcp: true },
+      options: [{ name: "--file", value: "PATH", description: "The logo", coerce: coerce.file, required: true }],
+      run: (context) => output({ path: context.value("file") }),
+    }),
+    registry.command({
+      id: "logo.name", pattern: ["logo", "name"], summary: "Name the logo", surfaces: { mcp: true },
+      options: [{ name: "--title", value: "TITLE", description: "The name" }],
+      run: () => output({ named: true }),
+    }),
+  );
+  return registry;
+}
+
+describe("a command that takes a file, on the SDK server", () => {
+  it("is listed and called only with allowFiles", async () => {
+    const closed = await connect(uploads());
+    expect((await closed.client.listTools()).tools.map((tool) => tool.name)).toEqual(["logo_name"]);
+    await expect(closed.client.callTool({ name: "logo_upload", arguments: { file: "./a.png" } })).rejects.toThrow(/unavailable/);
+    const open = await connect(uploads(), { allowFiles: true });
+    expect((await open.client.listTools()).tools.map((tool) => tool.name)).toEqual(["logo_upload", "logo_name"]);
+    const result = await open.client.callTool({ name: "logo_upload", arguments: { file: "./a.png" } });
+    expect(JSON.parse((result.content as { text: string }[])[0]!.text)).toEqual({ path: "./a.png" });
   });
 });

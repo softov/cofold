@@ -453,3 +453,37 @@ describe("a binding whose path can never match", () => {
     expect(bound(["usage"], "/usage/{pool}", { pool: { type: "string" } }, ["pool"])).not.toThrow();
   });
 });
+
+/** A command with a file field and an HTTP binding, beside one with text only. */
+function uploads() {
+  const registry = createRegistry();
+  registry.register(
+    registry.command({
+      id: "logo.upload", pattern: ["logo", "upload"], summary: "Upload a logo",
+      options: [{ name: "--file", value: "PATH", description: "The logo", coerce: coerce.file, required: true }],
+      meta: { http: { method: "POST", path: "/logo" } },
+      run: (context) => output({ path: context.value("file") }),
+    }),
+    registry.command({
+      id: "logo.name", pattern: ["logo", "name"], summary: "Name the logo",
+      options: [{ name: "--title", value: "TITLE", description: "The name" }],
+      meta: { http: { method: "POST", path: "/logo/name" } },
+      run: () => output({ named: true }),
+    }),
+  );
+  return registry;
+}
+
+describe("a command that takes a file", () => {
+  /*
+   * The path would be read on the server, from a name that the client chose.
+   */
+  it("has no route and is not in the manifest", async () => {
+    const base = await start(serve(uploads(), program));
+    const sent = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file: "/etc/passwd" }) };
+    expect((await fetch(`${base}/logo`, sent)).status).toBe(404);
+    expect((await fetch(`${base}/logo/name`, { ...sent, body: "{}" })).status).toBe(200);
+    const manifest = await (await fetch(`${base}/cli-manifest`)).json() as { commands: { id: string }[] };
+    expect(manifest.commands.map((command) => command.id)).toEqual(["logo.name"]);
+  });
+});

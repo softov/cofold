@@ -23,6 +23,11 @@ export interface McpServerOptions {
   context?(extra: McpRequestExtra): Readonly<RequestContext> | Promise<Readonly<RequestContext>>;
   /** Applied to discovery AND invocation. Registry authorization still runs. */
   visible?(command: Command, context: McpRequestContext, scopes: readonly string[]): boolean | Promise<boolean>;
+  /**
+   * Lists the commands that take a path to a file, which are left out without it.
+   * An agent can then upload any file that the user who runs the server can read. Over HTTP, that is a remote agent reading files on the server host.
+   */
+  allowFiles?: boolean;
   encodeResult?(event: ToolEvent): CallToolResult | Promise<CallToolResult>;
   /** Undefined selects the default mapping. Return only public messages. */
   mapError?(error: unknown): CallToolResult | undefined;
