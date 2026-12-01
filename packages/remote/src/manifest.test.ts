@@ -5,6 +5,10 @@ import { coerce, createRegistry, output } from "@cofold/commands";
 import { Program } from "@cofold/terminal";
 import { manifestFrom, commandsFrom } from "./manifest.js";
 import { manifestFromOpenApi } from "./openapi.js";
+import { httpTransport } from "./http.js";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 function service() {
   const registry = createRegistry({ groups: [{ name: "pets", title: "Pets" }] })
@@ -178,5 +182,39 @@ function uploads() {
 describe("manifestFrom and a file", () => {
   it("leaves out a command that takes a file", () => {
     expect(manifestFrom(uploads(), { name: "t", version: "0" }).commands.map((command) => command.id)).toEqual(["logo.name"]);
+  });
+});
+
+describe("an upload, from the document to the server", () => {
+  it("imports a multipart operation, and its --file sends the file", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cofold-upload-"));
+    try {
+      const path = join(directory, "logo.png");
+      await writeFile(path, "PNG bytes");
+      const manifest = manifestFromOpenApi({ paths: { "/logo/upload": { post: { requestBody: { content: {
+        "multipart/form-data": {
+          schema: { type: "object", properties: { file: { type: "string", format: "binary" }, title: { type: "string" } }, required: ["file"] },
+          encoding: { file: { contentType: "image/png" } },
+        },
+      } } } } } });
+
+      const received: FormData[] = [];
+      const fetch = (async (url: URL | string, init: RequestInit = {}) => {
+        received.push(await new Request(url, init).formData());
+        return { ok: true, status: 200, text: async () => Promise.resolve('{"saved":true}') } as Response;
+      }) as typeof globalThis.fetch;
+      const client = createRegistry().provide("transport", { resolve: () => httpTransport({ baseUrl: "http://service.test", fetch }) });
+      client.register(...commandsFrom(manifest));
+      const out: string[] = [];
+      const program = new Program({ name: "client", version: "0", registry: client, io: { out: (text) => { out.push(text); }, err: () => {} } });
+
+      expect(await program.run(["logo", "upload", "--file", path, "--title", "Logo", "--json"])).toBe(0);
+      const file = received[0]?.get("file") as File;
+      expect([file.name, file.type, await file.text()]).toEqual(["logo.png", "image/png", "PNG bytes"]);
+      expect(received[0]?.get("title")).toBe("Logo");
+      expect(JSON.parse(out.join(""))).toEqual({ saved: true });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

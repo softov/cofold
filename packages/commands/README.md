@@ -122,6 +122,8 @@ limit:  { type: "integer", minimum: 1, default: 20 }
 
 The CLI uses it to parse and coerce arguments. HTTP uses it to validate requests. MCP publishes it as the tool's input schema. Documentation gets the same defaults, enums, descriptions, and constraints.
 
+A path to a file is `coerce.file`, or `format: "file"` in `input`: the value stays the path, and the transport that uploads it reads the file.
+
 So a rule is enforced the same way whichever road the value took:
 
 ```sh

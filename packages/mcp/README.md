@@ -13,6 +13,8 @@ import { listTools } from "@cofold/mcp";
 import { serveStdio } from "@cofold/mcp/stdio";
 ```
 
+A command that takes a path to a file is a tool only with `allowFiles: true`, because an agent can then upload any file the server's user can read.
+
 A command's `effect` becomes its tool's hints: `read` is read-only, `remove` is destructive, and `meta.mcp.annotations` overrides them key by key.
 
 Depends on [`@cofold/commands`](../commands); part of the [cofold](https://github.com/softov/cofold) family.

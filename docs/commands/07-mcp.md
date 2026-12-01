@@ -23,6 +23,17 @@ Exposure is opt-in: declare `surfaces: { mcp: true }`. Input goes through the sa
 
 The existing `callTool` helper returns data serialized into text. Expected argument, authorization, and conflict errors become `isError`; its `recoverable` option customizes that policy. Unexpected errors throw. The server layer below additionally sanitizes unexpected errors at the protocol boundary.
 
+### A file is opt-in
+
+A command with a file field, from `coerce.file`, `format: "file"` or a multipart upload imported from OpenAPI, is not a tool unless the program says so:
+
+```ts
+tools(registry, { allowFiles: true });
+serveStdio(registry, { name: "my-system", version: "1.0.0", allowFiles: true });
+```
+
+The value is a path on the machine that runs the server, and the transport uploads whatever it names. With `allowFiles`, an agent can upload any file that the user who runs the server can read. Through `@cofold/mcp/server` over HTTP, that is a remote agent reading files on the server host. `listTools`, `callTool` and `createMcpServer` take the same option; without it, a call to the tool by name is refused like a call to a tool that does not exist.
+
 ## Serve over stdio
 
 ```ts

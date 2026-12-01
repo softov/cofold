@@ -1,6 +1,6 @@
 ---
 title: The docs and the versions
-status: todo
+status: implemented
 depends: [task-02-the-transport-sends-multipart.md, task-03-the-reader-imports-multipart.md, task-04-a-file-needs-an-opt-in.md]
 layer: "docs"
 refs:
@@ -42,3 +42,9 @@ The three packages have versions chosen when this ships.
 - `pnpm check` is clean.
 
 ## Resume
+
+- Built on 2026-12-01. `pnpm check` is clean: 95 test files and 1237 tests.
+- `manifest.test.ts` has an end-to-end test for the final checklist: an OpenAPI multipart operation becomes a command, and `--file` sends the file through `httpTransport`.
+- The versions are commands 0.3.1, remote 0.6.0 and mcp 0.4.0, chosen by Softov on 2026-12-01: "Patch commands". With commands 0.4.0, `@cofold/terminal` 0.5.1 and `@cofold/config` 0.3.1 keep the range `^0.3.0`, and s2cmd installs two copies of `@cofold/commands`. Then `instanceof CofoldError` in the terminal is false for an `ArgumentError` from the other copy.
+- The code samples come from `http.test.ts`, `openapi.test.ts`, `index.test.ts` and `stdio.test.ts`.
+- `07-mcp.md` has the new subsection *A file is opt-in* at the end of *Tool adapter*. `09-remote.md` has the new section *File uploads*.
