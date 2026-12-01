@@ -95,7 +95,7 @@ OpenAPI document -> manifestFromOpenApi -> ManifestOption { schema.format: "file
 | --- | --- | --- |
 | [01 - a file field is a path](task-01-a-file-field-is-a-path.md) | done | - |
 | [02 - the transport sends a multipart body](task-02-the-transport-sends-multipart.md) | done | 01 |
-| [03 - the reader imports a multipart body](task-03-the-reader-imports-multipart.md) | todo | 02 |
+| [03 - the reader imports a multipart body](task-03-the-reader-imports-multipart.md) | done | 02 |
 | [04 - a file needs an opt-in on MCP](task-04-a-file-needs-an-opt-in.md) | todo | 01 |
 | [05 - the docs and the versions](task-05-the-docs-and-the-versions.md) | todo | 02, 03, 04 |
 
@@ -108,8 +108,8 @@ OpenAPI document -> manifestFromOpenApi -> ManifestOption { schema.format: "file
 
 ## Resume state
 
-- **Done so far:** tasks 01 and 02 are done.
-- **Next action:** [task-03-the-reader-imports-multipart.md](task-03-the-reader-imports-multipart.md), or [task-04-a-file-needs-an-opt-in.md](task-04-a-file-needs-an-opt-in.md).
+- **Done so far:** tasks 01, 02 and 03 are done.
+- **Next action:** [task-04-a-file-needs-an-opt-in.md](task-04-a-file-needs-an-opt-in.md).
 - **Open questions:** none.
 - **Watch out for:** `fetch` writes the multipart `content-type` with its boundary, so the transport must not set that header.
 

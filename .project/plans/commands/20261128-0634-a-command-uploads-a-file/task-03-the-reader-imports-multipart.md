@@ -1,6 +1,6 @@
 ---
 title: The reader imports a multipart body
-status: todo
+status: done
 depends: [task-02-the-transport-sends-multipart.md]
 layer: "remote"
 refs:
@@ -47,3 +47,11 @@ An operation that declares multipart and another body type imports as multipart,
 - `npx vitest run packages/remote` passes.
 
 ## Resume
+
+- Built on 2026-12-01. `pnpm check` is clean: 95 test files and 1230 tests.
+- A file option shows `PATH` as its value in the help.
+- A hint `contentType` that is not one of the three body types is refused, the same as a type that the operation does not declare.
+- An `encoding` type can be a list or a wildcard. The part type is the first listed type with no wildcard, then the next source.
+- An array of files is a file field: its `items` get `format: "file"`.
+- `commandsFrom` keeps a field in `files` only when its own option schema is a file. A manifest can come from a server, and `files` decides what the transport reads from disk. Thus a text field cannot be read as a file past the MCP opt-in. The test is in `manifest.test.ts`.
+- By hand: a local document with 785 operations imports as 781 commands. Four upload operations import as multipart with `--file PATH`; before this task, one of them was skipped.

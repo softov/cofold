@@ -16,6 +16,9 @@ export interface DescribedSchema {
   maxLength?: number;
   pattern?: string;
   format?: string;
+  /** The media type of a value's content: in a multipart body, a property with one is a file. */
+  contentMediaType?: string;
+  items?: DescribedSchema;
 }
 
 export interface OpenApiOperationHint {
@@ -29,6 +32,11 @@ export interface OpenApiOperationHint {
   effect?: Effect;
   /** What it acts on, and which parameter names one. */
   resource?: Resource;
+  /**
+   * The body type, when the operation declares more than one. Left out, a
+   * multipart body wins, then JSON, then the URL-encoded form.
+   */
+  contentType?: "application/json" | "application/x-www-form-urlencoded" | "multipart/form-data";
 }
 
 export interface OpenApiOptions {
@@ -57,7 +65,11 @@ export interface OpenApiOperation {
   parameters?: readonly OpenApiParameter[];
   requestBody?: {
     required?: boolean;
-    content?: Record<string, { schema?: { type?: string; properties?: Record<string, DescribedSchema>; required?: readonly string[] } }>;
+    content?: Record<string, {
+      schema?: { type?: string; properties?: Record<string, DescribedSchema>; required?: readonly string[] };
+      /** Per field of a multipart body: `contentType` is the media type of its part. */
+      encoding?: Record<string, { contentType?: string }>;
+    }>;
   };
   security?: readonly Record<string, readonly string[]>[];
   "x-cli"?: OpenApiOperationHint;

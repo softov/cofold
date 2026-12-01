@@ -53,9 +53,12 @@ const TYPES = ["string", "number", "integer", "boolean", "array", "object"] as c
  * keywords this library has no builder for. Only `type` is narrowed, because a
  * document may name one nothing here can check.
  */
-function schemaOf(described: DescribedSchema | undefined): JsonSchema {
+function schemaOf(described: DescribedSchema | undefined, part = false): JsonSchema {
   if (described === undefined) return { type: "string" };
   const held = described as unknown as Record<string, unknown>;
+  if (part && isFile(described)) {
+    return { type: "string", format: "file", ...compact({ description: described.description }) };
+  }
   for (const key of ["$ref", "allOf", "anyOf", "oneOf", "not", "additionalProperties", "nullable", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems"]) {
     if (held[key] !== undefined && !(key === "nullable" && held[key] === false)) throw new Error(`Unsupported input schema keyword ${key}`);
   }
@@ -68,18 +71,42 @@ function schemaOf(described: DescribedSchema | undefined): JsonSchema {
   }
   if (held["format"] === "binary" || held["format"] === "byte") throw new Error("Binary input requires a file upload transport");
   if (held["format"] === "date-time") schema.format = "date-time";
-  if (held["items"]) schema.items = schemaOf(held["items"] as DescribedSchema);
+  if (held["items"]) schema.items = schemaOf(held["items"] as DescribedSchema, part);
   if (held["properties"]) schema.properties = Object.fromEntries(Object.entries(held["properties"] as Record<string, DescribedSchema>)
     .map(([name, property]) => [name, schemaOf(property)]));
   if (Array.isArray(held["required"])) schema.required = held["required"] as string[];
   return schema;
 }
 
+/** A value that a multipart body sends as a file part. */
+function isFile(described: DescribedSchema): boolean {
+  return described.format === "binary" || described.contentMediaType !== undefined;
+}
+
+/** A multipart field that is a file, or a list of files. */
+function isFileField(described: DescribedSchema): boolean {
+  return isFile(described) || (described.type === "array" && described.items !== undefined && isFile(described.items));
+}
+
+/**
+ * The media type of a file part: the body's `encoding`, then the property's
+ * `contentMediaType`, else bytes. `encoding` may list several types or a
+ * wildcard, so the first exact type in the list is the one a part can carry.
+ */
+function partTypeOf(encoding: string | undefined, described: DescribedSchema): string {
+  const listed = encoding?.split(",").map((one) => one.trim()).find((one) => one !== "" && !one.includes("*"));
+  return listed ?? described.contentMediaType ?? described.items?.contentMediaType ?? "application/octet-stream";
+}
+
+/** The body types this library sends, in the order an operation that declares several picks one. */
+const BODY_TYPES = ["multipart/form-data", "application/json", "application/x-www-form-urlencoded"] as const;
+
 function optionFor(
   name: string,
   description: string,
   schema: DescribedSchema | undefined,
   required: boolean,
+  part = false,
 ): OptionSpec {
   // OpenAPI optional booleans must remain absent unless supplied or defaulted.
   return {
@@ -87,18 +114,18 @@ function optionFor(
     description,
     field: name,
     ...compact({
-      value: (schema?.type ?? "value").toUpperCase(),
+      value: part && schema !== undefined && isFileField(schema) ? "PATH" : (schema?.type ?? "value").toUpperCase(),
       required: required ? true : undefined,
-      coerce: { schema: schemaOf(schema) },
+      coerce: { schema: schemaOf(schema, part) },
     }),
   };
 }
 
-function manifestOption(option: OptionSpec, schema: DescribedSchema | undefined): ManifestOption {
+function manifestOption(option: OptionSpec, schema: DescribedSchema | undefined, part = false): ManifestOption {
   return {
     name: option.name,
     description: option.description,
-    schema: schemaOf(schema),
+    schema: schemaOf(schema, part),
     ...compact({
       value: option.value,
       required: option.required === true ? true : undefined,
@@ -145,8 +172,15 @@ export function manifestFromOpenApi(document: OpenApiDocument, options: OpenApiO
 
       const query = parameters.filter((one) => one.in === "query");
       const content = operation.requestBody?.content;
-      const contentType = content && Object.hasOwn(content, "application/json") ? "application/json" : content && Object.hasOwn(content, "application/x-www-form-urlencoded") ? "application/x-www-form-urlencoded" : undefined;
+      if (hint.contentType !== undefined && !(BODY_TYPES as readonly string[]).includes(hint.contentType)) {
+        throw new Error(`The hint chooses ${String(hint.contentType)}, which is not one of ${BODY_TYPES.join(", ")}`);
+      }
+      if (hint.contentType !== undefined && !(content && Object.hasOwn(content, hint.contentType))) {
+        throw new Error(`The hint chooses ${hint.contentType}, which the operation does not declare`);
+      }
+      const contentType = hint.contentType ?? BODY_TYPES.find((type) => content && Object.hasOwn(content, type));
       if (content && contentType === undefined) throw new Error(`Unsupported request content type: ${Object.keys(content).join(", ")}`);
+      const multipart = contentType === "multipart/form-data";
       const bodySchema = contentType === undefined ? undefined : content?.[contentType]?.schema;
       if (bodySchema && bodySchema.type !== "object" && !bodySchema.properties) throw new Error("Request body must have object properties");
       const bodyProperties = Object.entries(bodySchema?.properties ?? {});
@@ -160,8 +194,13 @@ export function manifestFromOpenApi(document: OpenApiDocument, options: OpenApiO
         ...query.map((one) =>
           manifestOption(optionFor(one.name, one.description ?? `The ${one.name} query parameter`, one.schema, one.required === true), one.schema)),
         ...bodyProperties.map(([name, schema]) =>
-          manifestOption(optionFor(name, schema.description ?? `The ${name} field`, schema, bodyRequired.has(name)), schema)),
+          manifestOption(optionFor(name, schema.description ?? `The ${name} field`, schema, bodyRequired.has(name), multipart), schema, multipart)),
       ];
+      const encoding = multipart ? content?.[contentType]?.encoding : undefined;
+      const files = multipart
+        ? Object.fromEntries(bodyProperties.filter(([, schema]) => isFileField(schema))
+          .map(([name, schema]) => [name, partTypeOf(encoding?.[name]?.contentType, schema)]))
+        : {};
 
       const binding: HttpBinding = {
         method: method.toUpperCase() as HttpBinding["method"],
@@ -170,6 +209,7 @@ export function manifestFromOpenApi(document: OpenApiDocument, options: OpenApiO
         ...compact({
           query: query.length === 0 ? undefined : query.map((one) => one.name),
           body: bodyProperties.length === 0 ? undefined : bodyProperties.map(([name]) => name),
+          files: Object.keys(files).length === 0 ? undefined : files,
         }),
       };
 

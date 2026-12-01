@@ -162,6 +162,7 @@ export function commandsFrom(manifest: ProgramManifest, options: CommandsFromOpt
       }),
     }));
 
+    const http = withDeclaredFiles(descriptor.http, optionSpecs);
     const argumentSpecs = Object.fromEntries(
       Object.entries(descriptor.arguments ?? {}).map(([name, spec]) =>
         [name, compact({ description: spec.description, coerce: { schema: spec.schema } })]));
@@ -172,7 +173,7 @@ export function commandsFrom(manifest: ProgramManifest, options: CommandsFromOpt
       summary: descriptor.summary,
       options: optionSpecs,
       needs: [capability],
-      meta: { http: descriptor.http, remote: manifest.program.name },
+      meta: { http, remote: manifest.program.name },
       surfaces: { mcp: options.expose?.(descriptor) ?? false },
       ...compact({
         description: descriptor.description,
@@ -183,10 +184,28 @@ export function commandsFrom(manifest: ProgramManifest, options: CommandsFromOpt
       }),
       run: async (context) => {
         const transport = (context as unknown as Record<string, Transport>)[capability]!;
-        return { data: await transport.request(descriptor.http, context.input) };
+        return { data: await transport.request(http, context.input) };
       },
     };
   });
+}
+
+/**
+ * The binding, with `files` cut to the fields whose own option schema is a file.
+ *
+ * A manifest may come from a server, and `files` decides what the transport
+ * reads from disk. A field listed there with a text schema would read a file
+ * past every check that reads the schema, such as the MCP opt-in.
+ */
+function withDeclaredFiles(binding: HttpBinding, options: readonly OptionSpec[]): HttpBinding {
+  if (binding.files === undefined) return binding;
+  const declared = new Set(options.filter((option) => {
+    const schema = option.coerce?.schema;
+    return schema?.format === "file" || schema?.items?.format === "file";
+  }).map(fieldNameOf));
+  const { files, ...rest } = binding;
+  const kept = Object.entries(files).filter(([name]) => declared.has(name));
+  return kept.length === 0 ? rest : { ...rest, files: Object.fromEntries(kept) };
 }
 
 /** The fields a binding does not place in the path or the query. */

@@ -134,3 +134,23 @@ describe("reading OpenAPI", () => {
     expect(manifest.commands[0]?.pattern).toEqual(["pet", "new"]);
   });
 });
+
+describe("the files a binding reads", () => {
+  /*
+   * A manifest may come from a server, and `files` names what the client reads
+   * from disk. Only a field that its own schema calls a file is read as one.
+   */
+  it("keeps only the fields whose schema is a file", () => {
+    const [command] = commandsFrom({ cofold: 1, program: { name: "t", version: "0" }, commands: [{
+      id: "logo.upload",
+      pattern: ["logo", "upload"],
+      summary: "",
+      options: [
+        { name: "--file", description: "", schema: { type: "string", format: "file" } },
+        { name: "--title", description: "", schema: { type: "string" } },
+      ],
+      http: { method: "POST", path: "/logo", contentType: "multipart/form-data", files: { file: "image/png", title: "text/plain" } },
+    }] });
+    expect((command!.meta?.["http"] as HttpBinding).files).toEqual({ file: "image/png" });
+  });
+});
