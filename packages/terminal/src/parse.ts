@@ -30,6 +30,9 @@ import {
  * no command matched, and a required option that was never given.
  */
 
+/** The globals that `Program.run` answers before it runs a command. */
+const ANSWERS_ALONE = ["--help", "--version"] as const;
+
 export function parse(
   commands: readonly Command[],
   globals: readonly OptionSpec[],
@@ -61,7 +64,10 @@ export function parse(
   const strict = tokenize(table, argv, { permissive: false });
   const rematch = matchCommand([match.command], strict.words) ?? match;
 
+  // `--help` and `--version` answer without running the command, so they need none of its options.
+  const answersAlone = ANSWERS_ALONE.some((name) => strict.options[name] === true);
   for (const option of optionsOf(match.command)) {
+    if (answersAlone) break;
     if (option.required === true && strict.options[option.name] === undefined && option.env === undefined) {
       throw new ArgumentError(`${option.name} is required for ${literalPrefix(match.command).join(" ")}`);
     }
