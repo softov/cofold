@@ -76,9 +76,9 @@ describe('the screen', () => {
           expect(t.hasText('Trust this folder?')).toBe(true);
           expect(t.hasText('No sessions here yet')).toBe(false);
           t.pressAll(...press.split(' '));
-          await settle(t);
+          // The answer is written to the config file before the catalogue mounts, so the catalogue arrives after a file write.
+          await until(t, 'No sessions here yet');
           expect(t.hasText('Trust this folder?')).toBe(false);
-          expect(t.hasText('No sessions here yet')).toBe(true);
           expect(reopened).toEqual(answer === true ? [true] : []);
           const saved = await readFile(join(root, 'xdg', 'cofold', 'config.json'), 'utf8').then((text) => JSON.parse(text) as { trusted?: Record<string, boolean> }, () => undefined);
           expect(saved?.trusted?.[root]).toBe(answer);
