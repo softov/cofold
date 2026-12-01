@@ -88,10 +88,34 @@ Without hints, command words always follow the API path: `GET /pets` becomes `pe
 
 ## Form bodies and authentication
 
-`HttpBinding.contentType` selects `application/json` (default) or `application/x-www-form-urlencoded`. Form bodies preserve false/zero, repeat array fields, and percent-encode text through `URLSearchParams`. JSON text supplied for an object field is sent as JSON in that form field. Requests do not follow redirects, preventing an authenticated call from forwarding credentials elsewhere.
+`HttpBinding.contentType` selects `application/json` (default), `application/x-www-form-urlencoded`, or `multipart/form-data` ([File uploads](#file-uploads)). Form bodies preserve false/zero, repeat array fields, and percent-encode text through `URLSearchParams`. JSON text supplied for an object field is sent as JSON in that form field. Requests do not follow redirects, preventing an authenticated call from forwarding credentials elsewhere.
 
 `httpTransport` accepts `auth: { type: "basic", username, password }` or `auth: { type: "cookie", jar }`. `CookieJar` receives Set-Cookie headers and applies host, path, secure, and expiry checks. It deliberately accepts cookies only for the exact request host, not parent-domain sharing. `snapshot()` returns serializable cookie data; persistence belongs to the application. Treat snapshots as credentials. `onResponse` allows an application to persist changed session cookies. Successful cookie login and logout workflows are application commands, not automatic transport retries.
 
-`manifestFromOpenApi` supports JSON and form object bodies. Pass `onUnsupported` to collect operation-level diagnostics and omit unsupported operations; without it, unsupported input fails import. Resolve external references before calling the adapter with `loadYaml`. Specification fetches and API transports are separate so reference servers never receive API credentials.
+`manifestFromOpenApi` supports JSON, form and multipart object bodies. Pass `onUnsupported` to collect operation-level diagnostics and omit unsupported operations; without it, unsupported input fails import. Resolve external references before calling the adapter with `loadYaml`. Specification fetches and API transports are separate so reference servers never receive API credentials.
 
 HTTP methods remain request metadata, not default command words. Operations sharing the same generated path need explicit `hints.pattern` or `x-cli.pattern` names; ambiguous operations fail import or are reported together through `onUnsupported`.
+
+## File uploads
+
+A binding with `contentType: "multipart/form-data"` sends its body as `FormData`. `files` names the body fields whose value is a path to a file, each with the media type of its part:
+
+```ts
+{ method: "POST", path: "/logo", contentType: "multipart/form-data", files: { file: "image/png", attachment: "text/plain" } }
+```
+
+A file part carries the bytes of the file and its base name. Every other field is a text part, and an object goes as JSON text. A repeated field sends one part per value, as a form does. `fetch` writes the `content-type` with the boundary, so the transport sets none and drops one passed in `headers`.
+
+Before the request starts, `httpTransport` checks every path. A missing path, a path that is not a regular file, and a file over `maxFileBytes` (10 MB unless set) throw `ArgumentError` with the field and the path, and nothing is sent. The file is read as the request goes out, through `fs.openAsBlob`, on Node, Bun and Deno.
+
+`commandsFrom` keeps a field in `files` only when its own option schema is a file. A manifest can come from a server, and `files` decides what is read from disk, so a field the schema calls text is never read as a file.
+
+`serve` gives a command with a file field no route, and `manifestFrom` does not publish it. The path would be read on the server, from a name the client chose.
+
+From OpenAPI, a property of a `multipart/form-data` body with `format: binary` or a `contentMediaType` becomes a `--file PATH` option, and an array of them is repeatable. The part type is the first exact type in `encoding.<field>.contentType`, then the property's `contentMediaType`, else `application/octet-stream`. A binary value anywhere else stays unsupported.
+
+An operation that declares several body types imports as multipart, then JSON, then the form. `contentType` in `x-cli` or `hints` chooses another, and one the operation does not declare makes it unsupported:
+
+```json
+"post": { "operationId": "uploadLogo", "x-cli": { "contentType": "application/x-www-form-urlencoded" } }
+```

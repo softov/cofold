@@ -49,6 +49,8 @@ Nothing is carried that is not checked. `$ref`, `not` and `patternProperties` ar
 
 `coerce` builds the same schemas for the raw `registry.command` form, and adds the readings text cannot express on its own - `coerce.pair` for `KEY=VALUE`, `coerce.json`, `coerce.commaSeparated()`. A coercer with its own `parse` describes what *arrives*, so `KEY=VALUE` is a `pattern` a client is shown rather than only a message it is refused with.
 
+`coerce.file` is a path to a file: `{ type: "string", format: "file" }`, shown as `a path to a file`. The value stays the path. Nothing here opens it; the HTTP transport that sends it checks that it is a regular file under its size limit, and reads it when the request goes out. A field with `format: "file"` in an action's `input` is the same thing. Because the path names a file on the machine that runs the command, MCP lists such a command only when the program allows it, and `serve` gives it no route ([MCP](07-mcp.md#a-file-is-opt-in), [Remote](09-remote.md#file-uploads)).
+
 ## The sentence somebody is shown
 
 Built from the schema, so it cannot describe a rule that is not there:

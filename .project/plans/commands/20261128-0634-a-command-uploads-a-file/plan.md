@@ -97,7 +97,7 @@ OpenAPI document -> manifestFromOpenApi -> ManifestOption { schema.format: "file
 | [02 - the transport sends a multipart body](task-02-the-transport-sends-multipart.md) | done | 01 |
 | [03 - the reader imports a multipart body](task-03-the-reader-imports-multipart.md) | done | 02 |
 | [04 - a file needs an opt-in on MCP](task-04-a-file-needs-an-opt-in.md) | done | 01 |
-| [05 - the docs and the versions](task-05-the-docs-and-the-versions.md) | todo | 02, 03, 04 |
+| [05 - the docs and the versions](task-05-the-docs-and-the-versions.md) | implemented | 02, 03, 04 |
 
 ## Risks and tradeoffs
 
@@ -108,17 +108,17 @@ OpenAPI document -> manifestFromOpenApi -> ManifestOption { schema.format: "file
 
 ## Resume state
 
-- **Done so far:** tasks 01 to 04 are done.
-- **Next action:** [task-05-the-docs-and-the-versions.md](task-05-the-docs-and-the-versions.md).
+- **Done so far:** tasks 01 to 04 are done. Task 05 is implemented and waits for review.
+- **Next action:** choose the versions, then close the plan and release.
 - **Open questions:** none.
 - **Watch out for:** `fetch` writes the multipart `content-type` with its boundary, so the transport must not set that header.
 
 ## Final verification checklist
 
-- [ ] `pnpm check` is clean.
-- [ ] A multipart-only operation imports as a command, and its `--file` uploads the file to a test server.
-- [ ] An operation with multipart and a form imports as multipart, and a hint makes it a form.
-- [ ] A missing file and a file over `maxFileBytes` fail before the request starts.
-- [ ] `tools()`, `serveStdio` and the SDK server list no file command without `allowFiles`, and list it with `allowFiles: true`.
-- [ ] `serve` and `manifestFrom` leave out a command with a file field.
-- [ ] The upload test passes on Node; the same body was checked on Bun and Deno by hand.
+- [x] `pnpm check` is clean.
+- [x] A multipart-only operation imports as a command, and its `--file` uploads the file to a test server.
+- [x] An operation with multipart and a form imports as multipart, and a hint makes it a form.
+- [x] A missing file and a file over `maxFileBytes` fail before the request starts.
+- [x] `tools()`, `serveStdio` and the SDK server list no file command without `allowFiles`, and list it with `allowFiles: true`.
+- [x] `serve` and `manifestFrom` leave out a command with a file field.
+- [x] The upload test passes on Node; the same body was checked on Bun and Deno by hand.
