@@ -1,7 +1,7 @@
 ---
 title: A command uploads a file
 domain: commands
-status: active
+status: built
 priority: medium
 created: 2026-11-28
 revalidated: 2026-11-28
@@ -97,7 +97,7 @@ OpenAPI document -> manifestFromOpenApi -> ManifestOption { schema.format: "file
 | [02 - the transport sends a multipart body](task-02-the-transport-sends-multipart.md) | done | 01 |
 | [03 - the reader imports a multipart body](task-03-the-reader-imports-multipart.md) | done | 02 |
 | [04 - a file needs an opt-in on MCP](task-04-a-file-needs-an-opt-in.md) | done | 01 |
-| [05 - the docs and the versions](task-05-the-docs-and-the-versions.md) | implemented | 02, 03, 04 |
+| [05 - the docs and the versions](task-05-the-docs-and-the-versions.md) | done | 02, 03, 04 |
 
 ## Risks and tradeoffs
 
@@ -108,8 +108,8 @@ OpenAPI document -> manifestFromOpenApi -> ManifestOption { schema.format: "file
 
 ## Resume state
 
-- **Done so far:** tasks 01 to 04 are done. Task 05 is implemented and waits for review.
-- **Next action:** choose the versions, then close the plan and release.
+- **Done so far:** tasks 01 to 05 are done, released 2026-12-01 as `release-2026-12-01`. See [implemented.md](implemented.md).
+- **Next action:** none in cofold; s2cmd takes the new versions and sets `allowFiles`.
 - **Open questions:** none.
 - **Watch out for:** `fetch` writes the multipart `content-type` with its boundary, so the transport must not set that header.
 

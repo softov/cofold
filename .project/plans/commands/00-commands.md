@@ -20,5 +20,6 @@ The `commands` domain is the command framework: `@cofold/commands` (the declarat
 
 - [03 - A command typed without its required argument says which argument it needs](03-a-missing-argument-is-named/plan.md), built.
 - [04 - An action declares what it does to what](04-an-action-declares-what-it-does-to-what/plan.md), built.
+- [A command uploads a file](20261128-0634-a-command-uploads-a-file/plan.md), built.
 
 Next free number: `05`.
