@@ -1,7 +1,10 @@
 import type { HttpTransportOptions } from "./types/http.js";
 import type { HttpBinding, Transport } from "./types/manifest.js";
+import { openAsBlob } from "node:fs";
+import { stat } from "node:fs/promises";
+import { basename } from "node:path";
 import { basicAuthorization, type CookieJar } from "./auth.js";
-import { compact, UnavailableError, CofoldError } from "@cofold/commands";
+import { ArgumentError, compact, UnavailableError, CofoldError } from "@cofold/commands";
 import { bodyFields, expandPath, placementOf } from "./manifest.js";
 
 /**
@@ -37,16 +40,15 @@ export function httpTransport(options: HttpTransportOptions): Transport {
 
       const contentType = binding.contentType ?? "application/json";
       const fields = bodyFields(binding, input);
-      const form = new URLSearchParams();
-      if (contentType === "application/x-www-form-urlencoded") {
-        for (const [name, value] of Object.entries(fields)) {
-          for (const one of Array.isArray(value) ? value : [value]) form.append(name, typeof one === "object" ? JSON.stringify(one) : String(one));
-        }
-      }
       const body = binding.method === "GET" || binding.method === "DELETE" ? undefined
-        : contentType === "application/x-www-form-urlencoded" ? form.toString() : JSON.stringify(fields);
+        : contentType === "multipart/form-data" ? await multipartOf(fields, binding.files ?? {}, options.maxFileBytes ?? MAX_FILE_BYTES)
+        : contentType === "application/x-www-form-urlencoded" ? formOf(fields).toString()
+        : JSON.stringify(fields);
       const headers = new Headers({ accept: "application/json", ...options.headers });
-      if (body !== undefined) headers.set("content-type", contentType);
+      // `fetch` writes the multipart type itself, because only it knows the
+      // boundary; a type from `options.headers` would have none.
+      if (contentType === "multipart/form-data") headers.delete("content-type");
+      else if (body !== undefined) headers.set("content-type", contentType);
       if (options.auth?.type === "basic") headers.set("authorization", basicAuthorization(options.auth.username, options.auth.password));
       if (options.auth?.type === "cookie" && !headers.has("cookie")) {
         const cookie = options.auth.jar.header(url); if (cookie) headers.set("cookie", cookie);
@@ -87,6 +89,52 @@ export function httpTransport(options: HttpTransportOptions): Transport {
       return parsed;
     },
   };
+}
+
+/** The default of `maxFileBytes`: 10 MB. */
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** One value of a body field as text: an object or an array item goes as JSON. */
+function textOf(value: unknown): string {
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+/** Each value of each field once, so that a repeated field repeats its name. */
+function* entriesOf(fields: Readonly<Record<string, unknown>>): Generator<[string, unknown]> {
+  for (const [name, value] of Object.entries(fields)) {
+    for (const one of Array.isArray(value) ? value : [value]) yield [name, one];
+  }
+}
+
+function formOf(fields: Readonly<Record<string, unknown>>): URLSearchParams {
+  const form = new URLSearchParams();
+  for (const [name, value] of entriesOf(fields)) form.append(name, textOf(value));
+  return form;
+}
+
+/** A field named in `files` is one file part per path, and every other field is a text part. */
+async function multipartOf(
+  fields: Readonly<Record<string, unknown>>,
+  files: Readonly<Record<string, string>>,
+  maxBytes: number,
+): Promise<FormData> {
+  const form = new FormData();
+  for (const [name, value] of entriesOf(fields)) {
+    if (!Object.hasOwn(files, name)) { form.append(name, textOf(value)); continue; }
+    const path = await checkedFile(name, value, maxBytes);
+    form.append(name, await openAsBlob(path, { type: files[name]! }), basename(path));
+  }
+  return form;
+}
+
+/** The path, once it names a regular file of at most `maxBytes`. */
+async function checkedFile(name: string, value: unknown, maxBytes: number): Promise<string> {
+  if (typeof value !== "string" || value === "") throw new ArgumentError(`${name} must be a path to a file`);
+  const info = await stat(value).catch(() => undefined);
+  if (info === undefined) throw new ArgumentError(`${name}: no file at ${value}`);
+  if (!info.isFile()) throw new ArgumentError(`${name}: ${value} is not a file`);
+  if (info.size > maxBytes) throw new ArgumentError(`${name}: ${value} is ${info.size} bytes, over the limit of ${maxBytes}`);
+  return value;
 }
 
 function safeJson(text: string): unknown {

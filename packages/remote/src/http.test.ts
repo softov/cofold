@@ -9,7 +9,11 @@
  */
 
 import type { HttpBinding } from "./types/manifest.js";
-import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ArgumentError } from "@cofold/commands";
 import { httpTransport, HttpError } from "./http.js";
 
 interface Seen {
@@ -204,4 +208,96 @@ it("encodes form fields and Basic authentication on the transport", async () => 
   expect(new Headers(sent?.headers).get('content-type')).toBe('application/x-www-form-urlencoded');
   expect(new Headers(sent?.headers).get('authorization')).toBe('Basic dXNlcjpwYXNz');
   expect(sent?.redirect).toBe('error');
+});
+
+describe("a multipart body", () => {
+  let directory: string;
+  beforeAll(async () => {
+    directory = await mkdtemp(join(tmpdir(), "cofold-upload-"));
+    await writeFile(join(directory, "logo.png"), "PNG bytes");
+    await writeFile(join(directory, "notes.txt"), "some notes");
+    await writeFile(join(directory, "big.bin"), new Uint8Array(11));
+    await mkdir(join(directory, "folder"));
+  });
+  afterAll(async () => { await rm(directory, { recursive: true, force: true }); });
+
+  const upload: HttpBinding = {
+    method: "POST",
+    path: "/logo",
+    contentType: "multipart/form-data",
+    files: { file: "image/png", attachment: "text/plain" },
+  };
+
+  /** A fetch that reads the body the way a server would, and keeps the headers the transport set. */
+  function server() {
+    const calls: { headers: Record<string, string>; type: string | null; form: FormData }[] = [];
+    const fetch = (async (url: URL | string, init: RequestInit = {}) => {
+      const request = new Request(url, init);
+      calls.push({ headers: (init.headers ?? {}) as Record<string, string>, type: request.headers.get("content-type"), form: await request.formData() });
+      return { ok: true, status: 200, text: async () => Promise.resolve("{}") } as Response;
+    }) as typeof globalThis.fetch;
+    return { calls, fetch, last: () => calls[calls.length - 1]! };
+  }
+
+  it("sends a file field as a file with the base name, the bytes and the part type", async () => {
+    const { fetch, last } = server();
+    await httpTransport({ baseUrl: "http://service.test", fetch })
+      .request(upload, { file: join(directory, "logo.png"), title: "Logo" });
+    const file = last().form.get("file");
+    expect(file).toBeInstanceOf(File);
+    expect((file as File).name).toBe("logo.png");
+    expect((file as File).type).toBe("image/png");
+    expect(await (file as File).text()).toBe("PNG bytes");
+  });
+
+  it("sends every other field as text, and an object as JSON", async () => {
+    const { fetch, last } = server();
+    await httpTransport({ baseUrl: "http://service.test", fetch })
+      .request(upload, { file: join(directory, "logo.png"), title: "Logo", size: 3, meta: { a: 1 } });
+    expect(last().form.get("title")).toBe("Logo");
+    expect(last().form.get("size")).toBe("3");
+    expect(last().form.get("meta")).toBe('{"a":1}');
+  });
+
+  it("sends a repeated file field as one part per path", async () => {
+    const { fetch, last } = server();
+    await httpTransport({ baseUrl: "http://service.test", fetch })
+      .request(upload, { attachment: [join(directory, "notes.txt"), join(directory, "logo.png")] });
+    const parts = last().form.getAll("attachment") as File[];
+    expect(parts.map((part) => part.name)).toEqual(["notes.txt", "logo.png"]);
+    expect(parts.map((part) => part.type)).toEqual(["text/plain", "text/plain"]);
+  });
+
+  /*
+   * The boundary is in the content type, and only `fetch` knows it. A type the
+   * transport or the caller wrote would have no boundary, and the server could
+   * not split the parts.
+   */
+  it("leaves the content type to fetch, which adds the boundary", async () => {
+    const { fetch, last } = server();
+    await httpTransport({ baseUrl: "http://service.test", fetch, headers: { "content-type": "multipart/form-data" } })
+      .request(upload, { file: join(directory, "logo.png") });
+    expect(new Headers(last().headers).has("content-type")).toBe(false);
+    expect(last().type).toMatch(/^multipart\/form-data; boundary=/u);
+  });
+
+  it.each([
+    ["a missing path", "missing.png", "no file at"],
+    ["a directory", "folder", "is not a file"],
+    ["a file over the limit", "big.bin", "over the limit of 10"],
+  ])("refuses %s before the request starts", async (_case, name, message) => {
+    const { fetch, calls } = server();
+    const sending = httpTransport({ baseUrl: "http://service.test", fetch, maxFileBytes: 10 })
+      .request(upload, { file: join(directory, name) });
+    await expect(sending).rejects.toBeInstanceOf(ArgumentError);
+    await expect(sending).rejects.toThrow(message);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("sends a file of exactly the limit", async () => {
+    const { fetch, calls } = server();
+    await httpTransport({ baseUrl: "http://service.test", fetch, maxFileBytes: 11 })
+      .request(upload, { file: join(directory, "big.bin") });
+    expect(calls).toHaveLength(1);
+  });
 });

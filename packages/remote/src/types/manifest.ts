@@ -21,7 +21,8 @@ export interface ManifestOption {
 
 export interface HttpBinding {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  contentType?: "application/json" | "application/x-www-form-urlencoded";
+  /** How the body is encoded. JSON when left out. */
+  contentType?: "application/json" | "application/x-www-form-urlencoded" | "multipart/form-data";
   /** `/cases/{id}` - each `{name}` is filled from the canonical input. */
   path: string;
   /**
@@ -33,6 +34,11 @@ export interface HttpBinding {
   query?: readonly string[];
   /** The same override for the body. `"*"` sends everything the path left. */
   body?: readonly string[];
+  /**
+   * The body fields whose value is a path to a file, each with the media type
+   * of its part. Read only for a `multipart/form-data` body.
+   */
+  files?: Readonly<Record<string, string>>;
 }
 
 export interface ManifestCommand {
