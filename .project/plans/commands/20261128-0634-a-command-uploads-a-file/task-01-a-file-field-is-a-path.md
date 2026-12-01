@@ -1,6 +1,6 @@
 ---
 title: A file field is a path
-status: implemented
+status: done
 depends: []
 layer: "commands"
 refs:

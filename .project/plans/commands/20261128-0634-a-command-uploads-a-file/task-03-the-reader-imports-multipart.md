@@ -44,6 +44,6 @@ An operation that declares multipart and another body type imports as multipart,
 - `onUnsupported` gets a hint for a type that the operation does not declare;
 - a `format: binary` property in a JSON body is still refused;
 - a part type comes from `encoding`, then `contentMediaType`, then the default.
-- `pnpm --filter @cofold/remote test` passes.
+- `npx vitest run packages/remote` passes.
 
 ## Resume

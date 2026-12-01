@@ -1,6 +1,6 @@
 ---
 title: The transport sends a multipart body
-status: todo
+status: done
 depends: [task-01-a-file-field-is-a-path.md]
 layer: "remote"
 refs:
@@ -46,7 +46,13 @@ A missing file, a path that is not a regular file, and a file over `maxFileBytes
 - a text field arrives as text, and a repeated file field arrives as two parts;
 - the request has `multipart/form-data` with a boundary, and no `content-type` set by the transport;
 - a missing path, a directory and a file one byte over `maxFileBytes` throw `ArgumentError`, and `fetch` is never called.
-- `pnpm --filter @cofold/remote test` passes.
+- `npx vitest run packages/remote` passes. The package has no `test` script, so `pnpm --filter @cofold/remote test` runs nothing.
 - By hand: the same request reaches a test server from Bun and from Deno.
 
 ## Resume
+
+- Built on 2026-12-01. `pnpm check` is clean: 95 test files and 1223 tests.
+- The transport checks each file and opens it while it builds the `FormData`. A refused file stops the call before `onRequest` and `fetch`.
+- For a multipart body, the transport also removes a `content-type` that comes from `options.headers`, because that type has no boundary.
+- A field name is a file field only when `files` has it as its own key, so a field named `constructor` is text.
+- By hand: Node 24.19, Bun 1.4.0 and Deno 2.9.6 sent the same upload to a local server. The server read the part name, the part type, the bytes and the text field.
