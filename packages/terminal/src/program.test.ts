@@ -226,3 +226,34 @@ describe("a command typed without its argument", () => {
     expect(harness.errors()).toContain("note add");
   });
 });
+
+describe("a command with a required option", () => {
+  function upload() {
+    const out: string[] = [];
+    const registry = createRegistry();
+    registry.register(registry.command({
+      id: "logo.upload", pattern: ["logo", "upload"], summary: "Upload a logo",
+      options: [{ name: "--file", value: "PATH", description: "The logo", coerce: coerce.file, required: true }],
+      run: () => output(null),
+    }));
+    const program = new Program({ name: "notes", version: "1.2.3", registry, io: { out: (text) => { out.push(text); }, err: () => {} } });
+    return { program, out: () => out.join("") };
+  }
+
+  it("shows its help without the option", async () => {
+    const harness = upload();
+    expect(await harness.program.run(["logo", "upload", "--help"])).toBe(0);
+    expect(harness.out()).toContain("Usage: notes logo upload");
+    expect(harness.out()).toContain("--file PATH");
+  });
+
+  it("answers --version without the option", async () => {
+    const harness = upload();
+    expect(await harness.program.run(["logo", "upload", "--version"])).toBe(0);
+    expect(harness.out()).toBe("1.2.3\n");
+  });
+
+  it("still refuses to run without the option", async () => {
+    await expect(upload().program.run(["logo", "upload"])).rejects.toThrow("--file is required for logo upload");
+  });
+});
