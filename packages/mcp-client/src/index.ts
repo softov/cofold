@@ -8,9 +8,10 @@ export { createHttpTransport } from './http.js';
 export { inputSchemaOf } from './input-schema.js';
 export { toolNameOf } from './names.js';
 export { outputOf } from './output.js';
+export { McpRefusal } from './refusal.js';
 export { McpError } from './rpc.js';
 export { MCP_SERVERS_SCHEMA, serversOf } from './schema.js';
 export { createStdioTransport, launchOf } from './stdio.js';
 export type {
-  JsonRpcMessage, McpCallResult, McpClientInfo, McpContent, McpHttpServer, McpResourceContents, McpServerConfig, McpSkillInfo, McpSkillResource, McpStdioServer, McpToolAnnotations, McpToolInfo, Transport,
+  JsonRpcMessage, McpCallResult, McpChallenge, McpClientInfo, McpContent, McpHttpServer, McpResourceContents, McpServerConfig, McpSkillInfo, McpSkillResource, McpStdioServer, McpToolAnnotations, McpToolInfo, Transport,
 } from './types.js';

@@ -8,6 +8,7 @@ import { expandServer } from './expand.js';
 import { inputSchemaOf } from './input-schema.js';
 import { toolNameOf } from './names.js';
 import { outputOf } from './output.js';
+import { McpRefusal } from './refusal.js';
 import { serversOf } from './schema.js';
 import type { McpCallResult, McpToolInfo } from './types.js';
 
@@ -100,6 +101,79 @@ describe('the capability', () => {
     expect(warned).toEqual(['mcp server "s": tool a_b is named mcp__s__a_b, as another tool is; the first is kept']);
   });
 
+  it('reports a refused server as needing a sign-in, with the challenge, until a connect succeeds', async () => {
+    const heard: McpRefusal[] = [];
+    let attempts = 0;
+    const clients = createMcpClients({
+      servers: { locked: { type: 'http', url: 'https://x.example.com/mcp' } },
+      clientInfo,
+      warn: () => {},
+      onRefusal: (refusal) => heard.push(refusal),
+      connect: async (options) => {
+        attempts += 1;
+        if (attempts === 1) {
+          const refusal = new McpRefusal('locked', { status: 401, resourceMetadata: 'https://x.example.com/.well-known/oauth-protected-resource', scope: 'mcp:tools' });
+          options.onRefusal?.(refusal);
+          throw refusal;
+        }
+        return fake([{ name: 'ok', description: 'Ok', inputSchema: { type: 'object' } }]);
+      },
+    });
+    expect(await clients.capability().tools!(args)).toEqual([]);
+    expect(heard.map((refusal) => refusal.status)).toEqual([401]);
+    expect(clients.status()).toEqual([{
+      name: 'locked', state: 'needs sign-in', tools: 0,
+      challenge: { status: 401, resourceMetadata: 'https://x.example.com/.well-known/oauth-protected-resource', scope: 'mcp:tools' },
+    }]);
+    expect((await clients.capability().tools!(args)).map((tool) => tool.name)).toEqual(['mcp__locked__ok']);
+    expect(clients.status()).toEqual([{ name: 'locked', state: 'connected', tools: 1 }]);
+  });
+
+  it('starts a stdio server from baseEnv, while env still expands ${VAR}', async () => {
+    const clients = createMcpClients({
+      servers: { env: { command: '${BIN}', args: [fixture('env-server.mjs')], env: { HOME: '/from-server' } } },
+      clientInfo,
+      env: { BIN: process.execPath },
+      baseEnv: { MCP_TEST: 'base' },
+      warn: () => {},
+    });
+    try {
+      const tools = await clients.capability().tools!(args);
+      const report = tools.find((tool) => tool.name === 'mcp__env__env')!;
+      expect(await report.execute({}, ctx)).toBe('MCP_TEST=base HOME=/from-server');
+    } finally {
+      await clients.close();
+    }
+  });
+
+  it('restarts a refused server at once, and turns it connected', async () => {
+    let attempts = 0;
+    const clients = createMcpClients({
+      servers: { locked: { type: 'http', url: 'https://x.example.com/mcp' } },
+      clientInfo,
+      warn: () => {},
+      connect: async (options) => {
+        attempts += 1;
+        if (attempts === 1) {
+          const refusal = new McpRefusal('locked', { status: 401, scope: 'mcp:tools' });
+          options.onRefusal?.(refusal);
+          throw refusal;
+        }
+        return fake([{ name: 'ok', description: 'Ok', inputSchema: { type: 'object' } }]);
+      },
+    });
+    expect(await clients.capability().tools!(args)).toEqual([]);
+    expect(clients.status()[0]!.state).toBe('needs sign-in');
+    expect(await clients.restart('locked')).toEqual({ name: 'locked', state: 'connected', tools: 1 });
+    expect(clients.status()).toEqual([{ name: 'locked', state: 'connected', tools: 1 }]);
+  });
+
+  it('refuses to restart a name it does not hold, and answers a disabled server as disabled', async () => {
+    const clients = createMcpClients({ servers: { off: { command: 'x', enabled: false } }, clientInfo, warn: () => {} });
+    await expect(clients.restart('none')).rejects.toThrow('no MCP server named "none"');
+    expect(await clients.restart('off')).toEqual({ name: 'off', state: 'disabled', tools: 0 });
+  });
+
   it('runs a real server\'s tool end to end, and closes it', async () => {
     const clients = createMcpClients({ servers: { raw: { command: process.execPath, args: [fixture('raw-server.mjs')] } }, clientInfo });
     try {
@@ -136,6 +210,13 @@ describe('the parts', () => {
     expect(server).toEqual({ type: 'http', url: 'https://x.example.com/mcp', headers: { authorization: 'Bearer t', other: '${NOPE}' } });
     expect(unset).toEqual(['NOPE']);
     expect(expandServer({ command: '${BIN}', args: ['${A}'], env: { K: '${A}' } }, { BIN: 'node', A: '1' }, () => {})).toEqual({ command: 'node', args: ['1'], env: { K: '1' } });
+  });
+
+  it('keeps a headersFor function while the fixed headers expand', () => {
+    const headersFor = (name: string): Record<string, string> => ({ authorization: `Bearer ${name}` });
+    const server = expandServer({ type: 'http', url: '${BASE}/mcp', headers: { authorization: 'Bearer ${TOKEN}' }, headersFor }, { BASE: 'https://x', TOKEN: 't' }, () => {});
+    expect(server).toMatchObject({ type: 'http', url: 'https://x/mcp', headers: { authorization: 'Bearer t' } });
+    if (server.type === 'http') expect(server.headersFor).toBe(headersFor);
   });
 
   it('gives a result\'s text, a resource, a link, media and structured content', () => {

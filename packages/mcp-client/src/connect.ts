@@ -1,4 +1,5 @@
 import { createHttpTransport } from './http.js';
+import { McpRefusal } from './refusal.js';
 import { createRpcClient, messageOf } from './rpc.js';
 import { createStdioTransport } from './stdio.js';
 import type { McpCallResult, McpClientInfo, McpResourceContents, McpServerConfig, McpSkillInfo, McpToolInfo, Transport } from './types.js';
@@ -44,6 +45,10 @@ export interface ConnectOptions {
   /** For a test: the transport to use instead of the configured one. */
   transport?: Transport;
   fetch?: typeof fetch;
+  /** What a stdio server starts from in place of `process.env`; its own `env` goes over it. */
+  baseEnv?: NodeJS.ProcessEnv;
+  /** Called with a 401 or a 403 answer before it is thrown. */
+  onRefusal?(refusal: McpRefusal): void;
 }
 
 /**
@@ -54,11 +59,16 @@ export async function connectMcp(options: ConnectOptions): Promise<McpConnection
   const { server, name } = options;
   const warn = (message: string): void => options.warn?.(`${name}: ${message}`);
   const transport = options.transport ?? (server.type === 'http'
-    ? createHttpTransport(server, options.fetch !== undefined ? { fetch: options.fetch } : {})
-    : createStdioTransport(server, { warn }));
+    ? createHttpTransport(server, {
+      ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),
+      ...(options.onRefusal !== undefined ? { onRefusal: options.onRefusal } : {}),
+      name,
+    })
+    : createStdioTransport(server, { warn, ...(options.baseEnv !== undefined ? { env: options.baseEnv } : {}) }));
   let tools: McpToolInfo[] = [];
   let listing: Promise<void> | undefined;
   const rpc = await createRpcClient(transport, {
+    name,
     warn,
     notified(method) {
       if (method !== 'notifications/tools/list_changed') return;
@@ -129,6 +139,7 @@ export async function connectMcp(options: ConnectOptions): Promise<McpConnection
     };
   } catch (error: unknown) {
     await transport.close().catch(() => {});
+    if (error instanceof McpRefusal) throw error;
     const log = 'stderr' in transport && typeof transport.stderr === 'function' ? (transport.stderr as () => string)() : '';
     const tail = log.split('\n').filter((line) => line.trim() !== '').slice(-3).join(' / ');
     throw new Error(`${messageOf(error)}${tail !== '' && !messageOf(error).includes(tail) ? ` (${tail})` : ''}`);

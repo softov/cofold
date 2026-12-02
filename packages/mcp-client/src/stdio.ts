@@ -12,14 +12,14 @@ const STDERR_KEPT = 20;
  * A server as a child process: one JSON-RPC message per line on its stdin and stdout. Its stderr is the server's
  * log; the last lines are kept and quoted when it fails, rather than shown as they come.
  */
-export function createStdioTransport(server: McpStdioServer, options: { warn?(message: string): void } = {}): Transport & { stderr(): string } {
+export function createStdioTransport(server: McpStdioServer, options: { warn?(message: string): void; env?: NodeJS.ProcessEnv } = {}): Transport & { stderr(): string } {
   let child: ChildProcess | undefined;
   const stderr: string[] = [];
   let ended = false;
   return {
     stderr: () => stderr.join('\n'),
     async start(handlers) {
-      const env = { ...process.env, ...server.env };
+      const env = { ...(options.env ?? process.env), ...server.env };
       const { command, args, shell } = launchOf(server.command, server.args ?? [], env);
       const started = spawn(command, args, { env, ...(server.cwd !== undefined ? { cwd: server.cwd } : {}), stdio: ['pipe', 'pipe', 'pipe'], shell, windowsHide: true });
       child = started;

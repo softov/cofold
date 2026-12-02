@@ -8,7 +8,8 @@ import { inputSchemaOf } from './input-schema.js';
 import { toolNameOf } from './names.js';
 import { outputOf } from './output.js';
 import { messageOf } from './rpc.js';
-import type { McpClientInfo, McpServerConfig } from './types.js';
+import type { McpRefusal } from './refusal.js';
+import type { McpChallenge, McpClientInfo, McpServerConfig } from './types.js';
 
 const STARTUP_SEC = 10;
 const TOOL_SEC = 60;
@@ -21,17 +22,23 @@ export interface McpClientsOptions {
   warn?(message: string): void;
   /** What `${VAR}` reads; `process.env` by default. */
   env?: NodeJS.ProcessEnv;
+  /** What a stdio server starts from in place of `process.env`; its own `env` goes over it. */
+  baseEnv?: NodeJS.ProcessEnv;
   fetch?: typeof fetch;
   /** For a test: how a server is connected. */
   connect?(options: ConnectOptions): Promise<McpConnection>;
+  /** Called with each 401 or 403 answer, before the server is reported as needing a sign-in. */
+  onRefusal?(refusal: McpRefusal): void;
 }
 
 /** One server's state, for a host that shows it. */
 export interface McpServerState {
   name: string;
-  state: 'connected' | 'failed' | 'disabled' | 'not started';
+  state: 'connected' | 'failed' | 'disabled' | 'not started' | 'needs sign-in';
   tools: number;
   error?: string;
+  /** The last challenge, when the state is `needs sign-in`. */
+  challenge?: McpChallenge;
 }
 
 export interface McpClients {
@@ -41,6 +48,8 @@ export interface McpClients {
    */
   capability(options?: { id?: string; without?: readonly string[] }): Capability;
   status(): McpServerState[];
+  /** Closes one server's connection, forgets its failure and refusal, and connects it again now. */
+  restart(name: string): Promise<McpServerState>;
   /** Closes every connection; a later `tools()` starts them again. */
   close(): Promise<void>;
 }
@@ -50,6 +59,7 @@ interface Held {
   connection?: McpConnection | undefined;
   connecting?: Promise<McpConnection | undefined> | undefined;
   error?: string | undefined;
+  refusal?: McpRefusal | undefined;
 }
 
 /**
@@ -84,9 +94,15 @@ export function createMcpClients(options: McpClientsOptions): McpClients {
           timeoutMs: (entry.server.startupTimeoutSec ?? STARTUP_SEC) * 1000,
           ...(options.warn !== undefined ? { warn: options.warn } : {}),
           ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),
+          ...(options.baseEnv !== undefined ? { baseEnv: options.baseEnv } : {}),
+          onRefusal: (refusal) => {
+            entry.refusal = refusal;
+            options.onRefusal?.(refusal);
+          },
         });
         entry.connection = connection;
         entry.error = undefined;
+        entry.refusal = undefined;
         return connection;
       } catch (error: unknown) {
         entry.error = messageOf(error);
@@ -129,6 +145,21 @@ export function createMcpClients(options: McpClientsOptions): McpClients {
     return tools;
   }
 
+  function stateOf(name: string, entry: Held): McpServerState {
+    if (entry.server.enabled === false) return { name, state: 'disabled', tools: 0 };
+    if (entry.refusal !== undefined) {
+      const challenge: McpChallenge = {
+        status: entry.refusal.status,
+        ...(entry.refusal.resourceMetadata !== undefined ? { resourceMetadata: entry.refusal.resourceMetadata } : {}),
+        ...(entry.refusal.scope !== undefined ? { scope: entry.refusal.scope } : {}),
+      };
+      return { name, state: 'needs sign-in', tools: 0, challenge };
+    }
+    if (entry.connection !== undefined && entry.connection.closed === undefined) return { name, state: 'connected', tools: entry.connection.tools().length };
+    if (entry.error !== undefined) return { name, state: 'failed', tools: 0, error: entry.error };
+    return { name, state: 'not started', tools: 0 };
+  }
+
   return {
     capability: ({ id = 'mcp', without = [] } = {}) => ({
       id,
@@ -143,12 +174,20 @@ export function createMcpClients(options: McpClientsOptions): McpClients {
         });
       },
     }),
-    status: () => [...held.entries()].map(([name, entry]) => {
-      if (entry.server.enabled === false) return { name, state: 'disabled', tools: 0 };
-      if (entry.connection !== undefined && entry.connection.closed === undefined) return { name, state: 'connected', tools: entry.connection.tools().length };
-      if (entry.error !== undefined) return { name, state: 'failed', tools: 0, error: entry.error };
-      return { name, state: 'not started', tools: 0 };
-    }),
+    status: () => [...held.entries()].map(([name, entry]) => stateOf(name, entry)),
+    async restart(name) {
+      const entry = held.get(name);
+      if (entry === undefined) throw new Error(`no MCP server named "${name}"`);
+      if (entry.connecting !== undefined) await entry.connecting.catch(() => undefined);
+      const connection = entry.connection;
+      entry.connection = undefined;
+      entry.connecting = undefined;
+      entry.error = undefined;
+      entry.refusal = undefined;
+      await connection?.close().catch(() => {});
+      await ensure(name, entry);
+      return stateOf(name, entry);
+    },
     async close() {
       const open = [...held.values()];
       await Promise.all(open.map(async (entry) => {
