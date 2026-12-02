@@ -28,14 +28,17 @@ The shape is Claude Code's `mcpServers`:
 
 | Key | Meaning |
 | --- | --- |
-| `command`, `args`, `env`, `cwd` | A stdio server: the process, started once and kept. `env` is set over the process's own. On Windows a bare `npx` is found as `npx.cmd`. |
-| `type: "http"`, `url`, `headers` | A Streamable HTTP server; `headers` go with every request. |
+| `command`, `args`, `env`, `cwd` | A stdio server: the process, started once and kept. `env` is set over `baseEnv`. On Windows a bare `npx` is found as `npx.cmd`. |
+| `type: "http"`, `url`, `headers`, `headersFor` | A Streamable HTTP server; `headers` go with every request, and `headersFor(server)` is awaited on each one and goes over them. |
 | `enabled` | `false` keeps the entry without starting it. |
 | `startupTimeoutSec` | How long a server may take to start and list its tools; 10 by default. |
 | `toolTimeoutSec` | How long one call may take; 60 by default. |
 
 `${VAR}` and `${VAR:-default}` expand in `command`, `args`, `env`, `url` and `headers`; an unset name with no default is said once and kept as written.
 An entry with a `url` and no `type` is refused, as in Claude Code.
+`baseEnv` is what a stdio server starts from in place of `process.env`; the server's own `env` goes over it. Give it to `createMcpClients` or `connectMcp`. The `env` option of `createMcpClients` is only what `${VAR}` reads.
+
+`headersFor(server)` is called on every request with the server's name. Its answer goes over `headers`, so a renewed token reaches the next request without a reconnect.
 
 ## Tools
 
@@ -49,11 +52,15 @@ An entry with a `url` and no `type` is refused, as in Claude Code.
 
 - A server starts at the first `tools()` that needs it and stays for the life of the process.
 - One that fails is said once, lists no tools, and is tried again at the next `tools()`; one that closes is started again the same way.
+- A 401 or a 403 from an HTTP server is an `McpRefusal`, with the server, the status and the challenge's `resource_metadata` and `scope`. It is thrown at `initialize` and at every later request, and reaches the host as it is.
+- `onRefusal(refusal)` hears each one; `status()` reports that server as `needs sign-in` with the challenge, until a connect succeeds.
 - `notifications/tools/list_changed` lists a server's tools again for the next run.
 - An aborted call sends `notifications/cancelled`.
 - The client answers `ping`, declares no capability, and refuses any other request from the server.
 - Over HTTP, the session id and the agreed protocol version go on every request; the GET stream is not opened, and a server that forgets the session closes the connection until the next `tools()`.
+- A reply that is not JSON, and an answer with neither `result` nor `error`, fail with a message that names the server.
 - `status()` gives each server's state for a host that shows it; `close()` ends every connection.
+- `restart(name)` closes one server's connection, forgets its failure and refusal, and connects it again now, answering its new state. A host calls it after a sign-in.
 
 ## Skills
 
