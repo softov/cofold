@@ -7,6 +7,8 @@ export interface ShellOptions {
   maxOutputChars?: number;
   /** The shell to run commands through; default `sh -c` on POSIX and `powershell.exe -NoProfile -NonInteractive -Command` on Windows. */
   shell?: ShellSpec;
+  /** The whole environment each command runs with; absent, a command inherits `process.env`. */
+  env?: NodeJS.ProcessEnv;
 }
 
 /** A shell as a program plus the arguments that precede the command text. */
@@ -28,6 +30,8 @@ export interface ShellExecArgs {
   cwd: string;
   timeoutMs: number;
   maxOutputChars: number;
+  /** The whole environment the command runs with; absent, it inherits `process.env`. */
+  env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
 }
 
