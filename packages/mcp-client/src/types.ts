@@ -25,9 +25,21 @@ export interface McpHttpServer extends ServerCommon {
   url: string;
   /** Sent with every request, after the protocol's own. */
   headers?: Record<string, string>;
+  /** Called with the server's name on every request; its answer goes over `headers`. */
+  headersFor?(server: string): Record<string, string> | Promise<Record<string, string>>;
 }
 
 export type McpServerConfig = McpStdioServer | McpHttpServer;
+
+/** What a server's 401 or 403 answer says about the sign-in it wants. */
+export interface McpChallenge {
+  /** The HTTP status: 401 or 403. */
+  status: number;
+  /** The `resource_metadata` of `WWW-Authenticate`, when it names one. */
+  resourceMetadata?: string;
+  /** The `scope` of `WWW-Authenticate`, when it names one. */
+  scope?: string;
+}
 
 /** The hints a server may give about a tool; the spec calls them untrusted unless the server is. */
 export interface McpToolAnnotations {

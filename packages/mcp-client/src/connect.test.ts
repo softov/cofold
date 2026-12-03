@@ -59,6 +59,27 @@ describe('connectMcp over stdio', () => {
       .rejects.toThrow(/1999-01-01.*raw server starting/);
   });
 
+  it('starts from baseEnv, with the server\'s own env over it', async () => {
+    const withoutHome = await connectMcp({
+      name: 'env', server: { command: process.execPath, args: [fixture('env-server.mjs')] }, clientInfo, timeoutMs: 10_000,
+      baseEnv: { MCP_TEST: 'base' },
+    });
+    try {
+      expect((await withoutHome.call('env', {})).structuredContent).toEqual({ test: 'base', home: null });
+    } finally {
+      await withoutHome.close();
+    }
+    const withHome = await connectMcp({
+      name: 'env', server: { command: process.execPath, args: [fixture('env-server.mjs')], env: { HOME: '/from-server' } }, clientInfo, timeoutMs: 10_000,
+      baseEnv: { MCP_TEST: 'base', HOME: '/from-base' },
+    });
+    try {
+      expect((await withHome.call('env', {})).structuredContent).toEqual({ test: 'base', home: '/from-server' });
+    } finally {
+      await withHome.close();
+    }
+  });
+
   it('says why when the server exits', async () => {
     const connection = await connectMcp({ name: 'raw', server: { command: process.execPath, args: [fixture('raw-server.mjs')] }, clientInfo, timeoutMs: 10_000 });
     await expect(connection.call('exit', {})).rejects.toThrow('exited with 3');

@@ -15,7 +15,7 @@ export function expandServer(server: McpServerConfig, env: NodeJS.ProcessEnv, un
   const map = (values: Record<string, string> | undefined): Record<string, string> | undefined =>
     values === undefined ? undefined : Object.fromEntries(Object.entries(values).map(([key, value]) => [key, text(value)]));
   if (server.type === 'http') {
-    const headers = map(server.headers);
+    const headers = server.headers !== undefined ? map(server.headers) : undefined;
     return { ...server, url: text(server.url), ...(headers !== undefined ? { headers } : {}) };
   }
   const env2 = map(server.env);
