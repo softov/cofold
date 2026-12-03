@@ -16,6 +16,7 @@ const ctxWith = (signal: AbortSignal): ToolContext => ({ agentId: 't', sessionId
 const argsFor = (workspace: string): CapabilityArgs => ({ agentId: 't', sessionId: 's', runId: 'r', workspace, kv, signal: new AbortController().signal });
 const call = (input: unknown, signal = new AbortController().signal) => Promise.resolve(tool.execute(input, ctxWith(signal)));
 const slashes = (path: string) => path.toLowerCase().replaceAll('\\', '/');
+const printVar = (name: string) => WINDOWS ? `if ($env:${name}) { $env:${name} } else { 'unset' }` : `printf %s "\${${name}-unset}"`;
 
 beforeAll(async () => {
   workspace = await realpath(await mkdtemp(join(tmpdir(), 'cofold-shell-')));
@@ -34,6 +35,30 @@ describe('shell()', () => {
 
   it('names the command as its subject for permission rules', () => {
     expect(tool.subject!({ command: 'rm -rf build', timeoutMs: 100 })).toBe('rm -rf build');
+  });
+
+  it('runs every command with exactly the environment it is given', async () => {
+    process.env.COFOLD_SHELL_LEAK = 'leak';
+    try {
+      const env = { ...process.env };
+      delete env.COFOLD_SHELL_LEAK;
+      env.COFOLD_SHELL_CAPABILITY = 'given';
+      const [toolWithEnv] = await shell({ timeoutMs: 1500, maxOutputChars: 400, env }).tools!(argsFor(workspace)) as [Tool<any, any>];
+      const output = await toolWithEnv.execute({ command: `${printVar('COFOLD_SHELL_CAPABILITY')}; ${printVar('COFOLD_SHELL_LEAK')}` }, ctxWith(new AbortController().signal)) as string;
+      expect(output).toContain('given');
+      expect(output).not.toContain('leak');
+    } finally {
+      delete process.env.COFOLD_SHELL_LEAK;
+    }
+  });
+
+  it('inherits process.env when it is given no environment', async () => {
+    process.env.COFOLD_SHELL_CAPABILITY = 'inherited';
+    try {
+      expect(await call({ command: printVar('COFOLD_SHELL_CAPABILITY') })).toBe('exit 0\ninherited');
+    } finally {
+      delete process.env.COFOLD_SHELL_CAPABILITY;
+    }
   });
 
   it('runs a command in the workspace and returns the exit code with stdout and stderr', async () => {
@@ -66,4 +91,33 @@ describe('shell()', () => {
     setTimeout(() => controller.abort(), 300);
     expect(await call({ command: sleep(20) }, controller.signal)).toBe('killed: the run was cancelled');
   }, 15_000);
+});
+
+describe('execShell()', () => {
+  it('runs the command with exactly the environment it is given', async () => {
+    const result = await execShell({ shell: DEFAULT_SHELL, command: printVar('COFOLD_SHELL_TEST'), cwd: workspace, timeoutMs: 5000, maxOutputChars: 1000, env: { ...process.env, COFOLD_SHELL_TEST: 'given' } });
+    expect(result.stdout).toBe('given');
+  });
+
+  it('does not carry a process variable that env leaves out', async () => {
+    process.env.COFOLD_SHELL_PARENT = 'parent';
+    try {
+      const env = { ...process.env };
+      delete env.COFOLD_SHELL_PARENT;
+      const result = await execShell({ shell: DEFAULT_SHELL, command: printVar('COFOLD_SHELL_PARENT'), cwd: workspace, timeoutMs: 5000, maxOutputChars: 1000, env });
+      expect(result.stdout).toBe('unset');
+    } finally {
+      delete process.env.COFOLD_SHELL_PARENT;
+    }
+  });
+
+  it('inherits process.env when no env is given', async () => {
+    process.env.COFOLD_SHELL_INHERIT = 'inherited';
+    try {
+      const result = await execShell({ shell: DEFAULT_SHELL, command: printVar('COFOLD_SHELL_INHERIT'), cwd: workspace, timeoutMs: 5000, maxOutputChars: 1000 });
+      expect(result.stdout).toBe('inherited');
+    } finally {
+      delete process.env.COFOLD_SHELL_INHERIT;
+    }
+  });
 });

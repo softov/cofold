@@ -31,11 +31,11 @@ export function shell(options: ShellOptions = {}): Capability {
   return {
     id: 'shell',
     instructions: () => rules(name),
-    tools: (args) => [shellTool({ workspace: args.workspace ?? process.cwd(), spec, name, timeoutMs, maxTimeoutMs, maxOutputChars })],
+    tools: (args) => [shellTool({ workspace: args.workspace ?? process.cwd(), spec, name, timeoutMs, maxTimeoutMs, maxOutputChars, env: options.env })],
   };
 }
 
-function shellTool(args: { workspace: string; spec: ShellSpec; name: string; timeoutMs: number; maxTimeoutMs: number; maxOutputChars: number }): Tool<any, any> {
+function shellTool(args: { workspace: string; spec: ShellSpec; name: string; timeoutMs: number; maxTimeoutMs: number; maxOutputChars: number; env: NodeJS.ProcessEnv | undefined }): Tool<any, any> {
   return createTool<ShellExecInput>({
     name: 'shell_exec',
     description: `Run one ${args.name} command in the workspace and get its exit code, stdout and stderr. Times out after ${args.timeoutMs / 1000} s unless told otherwise (${args.maxTimeoutMs / 1000} s at most).`,
@@ -59,6 +59,7 @@ function shellTool(args: { workspace: string; spec: ShellSpec; name: string; tim
         cwd: resolveWithin(args.workspace, input.cwd ?? '.').absolute,
         timeoutMs,
         maxOutputChars: args.maxOutputChars,
+        ...(args.env === undefined ? {} : { env: args.env }),
         signal: ctx.signal,
       });
       return render(result, timeoutMs);
@@ -71,6 +72,7 @@ export function execShell(args: ShellExecArgs): Promise<ShellResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(args.shell.command, [...args.shell.args, args.command], {
       cwd: args.cwd,
+      env: args.env,
       windowsHide: true,
       // Its own process group on POSIX, so the kill reaches what the command started too.
       detached: !WINDOWS,
