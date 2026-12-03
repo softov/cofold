@@ -26,10 +26,11 @@ export interface RpcClient {
  * JSON-RPC over a transport, from the client's side. The server's own requests are few for a client that declares
  * no capability: `ping` is answered, anything else is refused as not found. Notifications go to `notified`.
  */
-export async function createRpcClient(transport: Transport, options: { notified?(method: string, params: unknown): void; warn?(message: string): void } = {}): Promise<RpcClient> {
+export async function createRpcClient(transport: Transport, options: { name?: string; notified?(method: string, params: unknown): void; warn?(message: string): void } = {}): Promise<RpcClient> {
+  const server = options.name !== undefined ? `the "${options.name}" MCP server` : 'the MCP server';
   let next = 1;
   let closedBecause: string | undefined;
-  const waiting = new Map<JsonRpcId, { resolve(value: unknown): void; reject(error: Error): void }>();
+  const waiting = new Map<JsonRpcId, { method: string; resolve(value: unknown): void; reject(error: Error): void }>();
 
   const reply = (message: JsonRpcMessage): void => {
     void transport.send(message).catch((error: unknown) => options.warn?.(`reply: ${messageOf(error)}`));
@@ -48,7 +49,8 @@ export async function createRpcClient(transport: Transport, options: { notified?
       if (held === undefined) return;
       waiting.delete(message.id);
       if (message.error !== undefined) held.reject(new McpError(message.error.code, message.error.message, message.error.data));
-      else held.resolve(message.result);
+      else if ('result' in message) held.resolve(message.result);
+      else held.reject(new Error(`${server} answered ${held.method} with neither result nor error`));
     },
     closed(reason) {
       closedBecause = reason;
@@ -79,6 +81,7 @@ export async function createRpcClient(transport: Transport, options: { notified?
           reject(abortError(signal!));
         }
         waiting.set(id, {
+          method,
           resolve: (value) => { done(); resolve(value); },
           reject: (error) => { done(); reject(error); },
         });

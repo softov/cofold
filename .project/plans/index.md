@@ -69,6 +69,7 @@ Reference: none yet (this plan is the domain's first).
 | [04 - A harness can turn off the rule that a write needs a read first](tools/04-a-harness-can-turn-off-read-before-write/plan.md) | high | built 2026-10-09 ([implemented.md](tools/04-a-harness-can-turn-off-read-before-write/implemented.md)) | - | ahpd plugin 40 task 09, after a release Softov makes |
 | [05 - A write through a dangling link creates its target](tools/05-a-write-through-a-dangling-link-creates-its-target/plan.md) | high | built 2026-10-09 ([implemented.md](tools/05-a-write-through-a-dangling-link-creates-its-target/implemented.md)) | - | ahpd plugin 40, after a tools release |
 | [06 - The shell takes an environment](tools/06-the-shell-takes-an-environment/plan.md) | high | active 2026-12-02 | - | ahpd host plan `20261202-0142-a-spawned-agent-gets-an-allowlisted-env` task 07, after a tools release |
+| [20261202-0142 - The MCP client follows a host's sign-in](tools/20261202-0142-the-mcp-client-follows-a-hosts-sign-in/plan.md) | high | active 2026-12-02 (every task done; version and release are Softov's) | - | ahpd's pi and agent backends, after an mcp-client release |
 
 Next free number in `tools`: `07`.
 
