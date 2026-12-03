@@ -74,7 +74,8 @@ At the timeout (120 s by default, 600 s at most) or when the run is cancelled, t
 `effects: { writes, destructive }`, so the default policy asks before every command; its subject for `rules()` is the `command` (`{ tool: 'shell_exec', match: 'rm *' }`).
 It declares no `writes`: a command writes no single named file, so `acceptEdits` falls back to its effects and asks.
 
-`shell({ timeoutMs, maxTimeoutMs, maxOutputChars, shell: { command, args } })` changes the defaults or the shell (`{ command: 'pwsh', args: ['-NoProfile', '-Command'] }`, `{ command: 'bash', args: ['-c'] }`).
+`shell({ timeoutMs, maxTimeoutMs, maxOutputChars, shell: { command, args }, env })` changes the defaults or the shell (`{ command: 'pwsh', args: ['-NoProfile', '-Command'] }`, `{ command: 'bash', args: ['-c'] }`).
+`env` is the whole environment each command runs with, so a host can give its commands only the variables they may see; without it a command inherits `process.env`.
 `execShell(args)` is the runner on its own, for a program that wants the `ShellResult` rather than the text.
 
 ## `web({ search? })`

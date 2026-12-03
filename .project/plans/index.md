@@ -68,8 +68,9 @@ Reference: none yet (this plan is the domain's first).
 | [03 - The library takes the configuration object](tools/03-the-library-takes-the-config-object/plan.md) | high | built 2026-10-06 ([implemented.md](tools/03-the-library-takes-the-config-object/implemented.md), [deferred.md](tools/03-the-library-takes-the-config-object/deferred.md)) | - | ahpd adopts the config exports, after a cofold release |
 | [04 - A harness can turn off the rule that a write needs a read first](tools/04-a-harness-can-turn-off-read-before-write/plan.md) | high | built 2026-10-09 ([implemented.md](tools/04-a-harness-can-turn-off-read-before-write/implemented.md)) | - | ahpd plugin 40 task 09, after a release Softov makes |
 | [05 - A write through a dangling link creates its target](tools/05-a-write-through-a-dangling-link-creates-its-target/plan.md) | high | built 2026-10-09 ([implemented.md](tools/05-a-write-through-a-dangling-link-creates-its-target/implemented.md)) | - | ahpd plugin 40, after a tools release |
+| [06 - The shell takes an environment](tools/06-the-shell-takes-an-environment/plan.md) | high | active 2026-12-02 | - | ahpd host plan `20261202-0142-a-spawned-agent-gets-an-allowlisted-env` task 07, after a tools release |
 
-Next free number in `tools`: `04`.
+Next free number in `tools`: `07`.
 
 ## Later domains (no plans yet)
 
