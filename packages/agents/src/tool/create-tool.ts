@@ -1,4 +1,5 @@
-import type { ModelToolDefinition, Tool, ToolDefinition, ToolEffects } from '../types/tool.js';
+import type { ToolEffects } from '@cofold/sdk';
+import type { ModelToolDefinition, Tool, ToolDefinition } from '../types/tool.js';
 import { AgentError } from '../errors.js';
 import { assertSupportedSchema } from '@cofold/sdk';
 

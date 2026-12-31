@@ -6,7 +6,7 @@
 
 The tools every agent on `@cofold/agents` gets, as capabilities: files, shell, web and memory.
 Each capability is a `Capability` (its tools plus one instructions section), every tool is `createTool`, and nothing here is a second registry.
-Zero dependencies beyond `node:fs`, `node:path` and `node:child_process`.
+Depends on `@cofold/mcp-client` (for `mcp()`) and nothing third-party; it uses `node:fs`, `node:path` and `node:child_process`.
 
 ## Use
 
@@ -98,3 +98,16 @@ The instructions section carries the first 200 lines of `MEMORY.md` every run (`
 Both name their subject for `rules()`: the file relative to the memory folder with forward slashes (`MEMORY.md` when `memory_read` names none), absolute when the path leaves the folder, as a path tool's does.
 `memory_write` declares `writes` with that absolute path as well; `memory_read` writes none.
 `memory_write` declares `effects.writes` only, so the harness's own default decision (`DEFAULT_DECIDE`, which asks about destructive tools) does not ask; a mode that asks before a write does, and under `acceptEdits` the memory folder is outside the workspace, so its `writes` cannot let the call through.
+
+## `mcp(clients, { id?, without? })`
+
+The tools of the MCP servers `clients` holds (from `createMcpClients` in `@cofold/mcp-client`), as one capability: deferred, named `mcp__<server>__<tool>`, with effects from the servers' hints.
+`id` is `mcp` by default, for an agent that holds two sets; `without` leaves servers out. A server starts at the first `tools()` that needs it, and one that fails is said once and tried again at the next.
+
+```ts
+import { createMcpClients } from '@cofold/mcp-client';
+import { mcp } from '@cofold/tools';
+
+const clients = createMcpClients({ servers, clientInfo: { name: 'my-app', version: '1.0.0' } });
+const agent = createAgent({ ..., capabilities: [mcp(clients)] });
+```

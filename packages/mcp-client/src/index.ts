@@ -1,5 +1,5 @@
-export { createMcpClients } from './capability.js';
-export type { McpClients, McpClientsOptions, McpServerState } from './capability.js';
+export { createMcpClients } from './clients.js';
+export type { McpClients, McpClientsOptions, McpLive, McpServerState } from './clients.js';
 export { connectMcp, PROTOCOL_VERSIONS, SKILLS_EXTENSION } from './connect.js';
 export type { ConnectOptions, McpConnection } from './connect.js';
 export { effectsOf } from './effects.js';

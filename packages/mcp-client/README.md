@@ -1,6 +1,6 @@
 # @cofold/mcp-client
 
-Use the tools of MCP servers from a `@cofold/agents` agent, over stdio or Streamable HTTP, with no dependency.
+Connect to MCP servers over stdio or Streamable HTTP, with no dependency but `@cofold/sdk`. Nothing here needs `@cofold/agents`: a host that runs a cofold agent gets the servers' tools from `mcp()` in `@cofold/tools`; any other host uses the connections directly.
 
 ```ts
 import { createMcpClients, serversOf } from '@cofold/mcp-client';
@@ -10,7 +10,7 @@ const clients = createMcpClients({
   clientInfo: { name: 'my-app', version: '1.0.0' },
   warn: (message) => console.warn(message),
 });
-const agent = createAgent({ ..., capabilities: [clients.capability()] });
+const live = await clients.connections(); // each connected server: its name, its McpConnection (tools(), call()), its tool timeout
 // ...
 await clients.close();
 ```
@@ -43,7 +43,7 @@ An entry with a `url` and no `type` is refused, as in Claude Code.
 ## Tools
 
 - A tool is named `mcp__<server>__<tool>`. Any character outside `[a-zA-Z0-9_-]` becomes `_`; a name past 64 characters is cut and ends in a short hash.
-- The capability marks every tool deferred (`defer: { over: 0 }`), so the model sees one index line per tool until it asks for one.
+- `mcp(clients)` in `@cofold/tools` marks every tool deferred (`defer: { over: 0 }`), so the model sees one index line per tool until it asks for one.
 - A tool's effects come from its hints: `readOnlyHint: true` reads, and reaches the network only with `openWorldHint: true`; any other tool writes, and destroys and reaches the network unless its hints say `false`. The host's permission mode decides on them as on any tool, so every configured server's hints are believed.
 - The input schema is reduced to what cofold validates: a `$ref` into `$defs` or `definitions` is inlined, and a keyword cofold does not enforce is dropped. The server still validates its own input.
 - The output is the result's text, a resource's text, a link's URI, `[image]` or `[audio]` for media, and `structuredContent` as JSON when there is no text. An `isError` result is a tool error the model sees.

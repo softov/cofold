@@ -1,6 +1,6 @@
 {
   "name": "@cofold/sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "What the cofold packages share: JSON Schema and the one validator that holds a value to it, the Standard Schema interface.",
   "license": "MIT",

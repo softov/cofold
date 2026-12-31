@@ -148,19 +148,17 @@ importers:
         version: 4.3.6
 
   packages/mcp-client:
+    dependencies:
+      '@cofold/sdk':
+        specifier: workspace:^
+        version: link:../sdk
     devDependencies:
-      '@cofold/agents':
-        specifier: workspace:*
-        version: link:../agents
       '@cofold/commands':
         specifier: workspace:^
         version: link:../commands
       '@cofold/mcp':
         specifier: workspace:^
         version: link:../mcp
-      '@cofold/sdk':
-        specifier: workspace:^
-        version: link:../sdk
       '@modelcontextprotocol/sdk':
         specifier: 1.30.0
         version: 1.30.0(zod@4.3.6)
@@ -202,6 +200,10 @@ importers:
         version: link:../commands
 
   packages/tools:
+    dependencies:
+      '@cofold/mcp-client':
+        specifier: workspace:^
+        version: link:../mcp-client
     devDependencies:
       '@cofold/agents':
         specifier: workspace:*

@@ -1,12 +1,6 @@
-import type { Capability, Tool } from '@cofold/agents';
-import { createTool } from '@cofold/agents';
 import { connectMcp } from './connect.js';
 import type { ConnectOptions, McpConnection } from './connect.js';
-import { effectsOf } from './effects.js';
 import { expandServer } from './expand.js';
-import { inputSchemaOf } from './input-schema.js';
-import { toolNameOf } from './names.js';
-import { outputOf } from './output.js';
 import { messageOf } from './rpc.js';
 import type { McpRefusal } from './refusal.js';
 import type { McpChallenge, McpClientInfo, McpServerConfig } from './types.js';
@@ -41,16 +35,27 @@ export interface McpServerState {
   challenge?: McpChallenge;
 }
 
+/** A server that is connected, as the tools of an agent are built from it. */
+export interface McpLive {
+  name: string;
+  connection: McpConnection;
+  /** How long one call of this server's tools may take. */
+  toolTimeoutMs: number;
+}
+
 export interface McpClients {
   /**
-   * The servers' tools for one agent: deferred, named `mcp__<server>__<tool>`, with effects from their hints.
-   * `id` is the capability's id, `mcp` by default, for an agent that holds two sets; `without` leaves servers out.
+   * The servers that are connected now, in the order they were given, each started if it is not and waited for up
+   * to its `startupTimeoutSec`; `without` leaves servers out. One that fails is said once and is left out, and is
+   * tried again at the next call.
    */
-  capability(options?: { id?: string; without?: readonly string[] }): Capability;
+  connections(options?: { without?: readonly string[] }): Promise<McpLive[]>;
+  /** Says `message` through `warn`, once however often it is asked. */
+  say(message: string): void;
   status(): McpServerState[];
   /** Closes one server's connection, forgets its failure and refusal, and connects it again now. */
   restart(name: string): Promise<McpServerState>;
-  /** Closes every connection; a later `tools()` starts them again. */
+  /** Closes every connection; a later `connections()` starts them again. */
   close(): Promise<void>;
 }
 
@@ -63,9 +68,9 @@ interface Held {
 }
 
 /**
- * The connections to a set of servers, held for the life of the process. A server starts at the first `tools()`
+ * The connections to a set of servers, held for the life of the process. A server starts at the first `connections()`
  * that needs it and is waited for up to its `startupTimeoutSec`. One that fails is said once, lists no tools, and
- * is tried again at the next `tools()`; one that closes is started again the same way.
+ * is tried again at the next `connections()`; one that closes is started again the same way.
  */
 export function createMcpClients(options: McpClientsOptions): McpClients {
   const said = new Set<string>();
@@ -115,36 +120,6 @@ export function createMcpClients(options: McpClientsOptions): McpClients {
     return entry.connecting;
   }
 
-  function toolsOf(name: string, entry: Held, connection: McpConnection, taken: Set<string>): Tool<any, any>[] {
-    const tools: Tool<any, any>[] = [];
-    const timeoutMs = (entry.server.toolTimeoutSec ?? TOOL_SEC) * 1000;
-    for (const info of connection.tools()) {
-      const toolName = toolNameOf(name, info.name);
-      if (taken.has(toolName)) {
-        warnOnce(`mcp server "${name}": tool ${info.name} is named ${toolName}, as another tool is; the first is kept`);
-        continue;
-      }
-      try {
-        tools.push(createTool<unknown>({
-          name: toolName,
-          description: (info.description ?? info.title ?? '').trim() || `${info.name}, a tool of the ${name} MCP server`,
-          input: inputSchemaOf(info.inputSchema ?? {}),
-          effects: effectsOf(info.annotations),
-          execute: async (input, ctx) => {
-            const result = await connection.call(info.name, input, { signal: ctx.signal, timeoutMs });
-            const text = outputOf(result);
-            if (result.isError === true) throw new Error(text !== '' ? text : `${info.name} failed`);
-            return text;
-          },
-        }));
-        taken.add(toolName);
-      } catch (error: unknown) {
-        warnOnce(`mcp server "${name}": tool ${info.name} is left out: ${messageOf(error)}`);
-      }
-    }
-    return tools;
-  }
-
   function stateOf(name: string, entry: Held): McpServerState {
     if (entry.server.enabled === false) return { name, state: 'disabled', tools: 0 };
     if (entry.refusal !== undefined) {
@@ -161,19 +136,15 @@ export function createMcpClients(options: McpClientsOptions): McpClients {
   }
 
   return {
-    capability: ({ id = 'mcp', without = [] } = {}) => ({
-      id,
-      defer: { over: 0 },
-      tools: async () => {
-        const entries = [...held.entries()].filter(([name]) => !without.includes(name));
-        const connections = await Promise.all(entries.map(([name, entry]) => ensure(name, entry)));
-        const taken = new Set<string>();
-        return entries.flatMap(([name, entry], index) => {
-          const connection = connections[index];
-          return connection === undefined ? [] : toolsOf(name, entry, connection, taken);
-        });
-      },
-    }),
+    async connections({ without = [] } = {}) {
+      const entries = [...held.entries()].filter(([name]) => !without.includes(name));
+      const connections = await Promise.all(entries.map(([name, entry]) => ensure(name, entry)));
+      return entries.flatMap(([name, entry], index) => {
+        const connection = connections[index];
+        return connection === undefined ? [] : [{ name, connection, toolTimeoutMs: (entry.server.toolTimeoutSec ?? TOOL_SEC) * 1000 }];
+      });
+    },
+    say: warnOnce,
     status: () => [...held.entries()].map(([name, entry]) => stateOf(name, entry)),
     async restart(name) {
       const entry = held.get(name);
