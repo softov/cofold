@@ -1,4 +1,4 @@
-import type { JsonSchema } from '@cofold/agents';
+import type { JsonSchema } from '@cofold/sdk';
 
 /** The keywords cofold's validator holds a value to; any other is dropped. */
 const KEPT = new Set([

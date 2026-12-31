@@ -1,4 +1,4 @@
-import type { ToolEffects } from '@cofold/agents';
+import type { ToolEffects } from '@cofold/sdk';
 import type { McpToolAnnotations } from './types.js';
 
 /**

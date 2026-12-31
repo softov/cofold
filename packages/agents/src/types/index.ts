@@ -14,7 +14,7 @@ export type * from './policy.js';
 export type * from './provider.js';
 export type * from './run.js';
 export type * from './slash-command.js';
-export type { JsonSchema, JsonSchemaType, SchemaIssue, SchemaResult, StandardIssue, StandardResult, StandardSchema } from '@cofold/sdk';
+export type { JsonSchema, JsonSchemaType, SchemaIssue, SchemaResult, StandardIssue, StandardResult, StandardSchema, ToolEffects } from '@cofold/sdk';
 export type * from './store.js';
 export type * from './tool.js';
 export type * from './usage.js';

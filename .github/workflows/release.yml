@@ -18,7 +18,7 @@ on:
 # The packages this workflow publishes, in dependency order: a dependant comes
 # after every sibling it names.
 env:
-  PUBLISHED: sdk yaml commands agents config terminal mcp remote store-file model-openai-compat tools mcp-client bood copapo
+  PUBLISHED: sdk yaml commands agents config terminal mcp remote store-file model-openai-compat mcp-client tools bood copapo
 
 jobs:
   release:

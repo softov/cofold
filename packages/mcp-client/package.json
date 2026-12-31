@@ -1,7 +1,7 @@
 {
   "name": "@cofold/mcp-client",
-  "version": "0.3.0",
-  "description": "Use the tools of MCP servers from a @cofold/agents agent: stdio and Streamable HTTP, with no dependency, as one capability.",
+  "version": "0.4.0",
+  "description": "Use the tools of MCP servers: stdio and Streamable HTTP, with no dependency but @cofold/sdk.",
   "license": "MIT",
   "author": "Luiz Fernando Softov <lfs@softov.dev>",
   "funding": "https://github.com/sponsors/softov",
@@ -45,14 +45,12 @@
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "clean": "rm -rf dist"
   },
-  "peerDependencies": {
-    "@cofold/agents": ">=0.4 <0.5"
+  "dependencies": {
+    "@cofold/sdk": "workspace:^"
   },
   "devDependencies": {
-    "@cofold/agents": "workspace:*",
     "@cofold/commands": "workspace:^",
     "@cofold/mcp": "workspace:^",
-    "@cofold/sdk": "workspace:^",
     "@modelcontextprotocol/sdk": "1.30.0",
     "zod": "4.3.6"
   },

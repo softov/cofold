@@ -1,4 +1,4 @@
-import type { JsonSchema } from '@cofold/agents';
+import type { JsonSchema } from '@cofold/sdk';
 import type { McpServerConfig } from './types.js';
 
 /**

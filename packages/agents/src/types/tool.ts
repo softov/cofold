@@ -1,12 +1,5 @@
 import type { KvScope } from './store.js';
-import type { JsonSchema } from '@cofold/sdk';
-
-export interface ToolEffects {
-  reads?: boolean;
-  writes?: boolean;
-  network?: boolean;
-  destructive?: boolean;
-}
+import type { JsonSchema, ToolEffects } from '@cofold/sdk';
 
 export interface ToolContext<Resources = Record<string, unknown>> {
   agentId: string;

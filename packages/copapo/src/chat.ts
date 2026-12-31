@@ -6,6 +6,7 @@ import { AgentError, INTERRUPTED, INTERRUPTED_TOOL, listPromptCommands, listSkil
 import { providerFor, splitModel } from '@cofold/model-openai-compat';
 import type { McpClients, McpServerConfig } from '@cofold/mcp-client';
 import { createMcpClients } from '@cofold/mcp-client';
+import { mcp as mcpCapability } from '@cofold/tools';
 import { fileSkillSource, readContextFiles } from '@cofold/store-file';
 import { AGENT_ID, buildAgent } from './agent.js';
 import { VERSION } from './app.js';
@@ -216,8 +217,8 @@ export function createChat(options: ChatOptions): Chat {
   /** The configured servers, less those the session replaces, then the session's own. */
   function serverCapabilities(sessionId: string | undefined): Capability[] {
     const own = sessionId !== undefined ? sessionServers.get(sessionId) : undefined;
-    if (own === undefined) return [mcp.capability()];
-    return [mcp.capability({ without: own.names }), own.clients.capability({ id: 'mcp-session' })];
+    if (own === undefined) return [mcpCapability(mcp)];
+    return [mcpCapability(mcp, { without: own.names }), mcpCapability(own.clients, { id: 'mcp-session' })];
   }
 
   async function agentWith(settings: Settings, provider: ModelProvider, modelId: string, sessionId?: string): Promise<Agent> {
